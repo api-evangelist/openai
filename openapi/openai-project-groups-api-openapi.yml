@@ -199,130 +199,6 @@ paths:
     - url: https://api.openai.com/v1
 components:
   schemas:
-    _MisalignmentErrorType:
-      anyOf:
-      - type: string
-      - type: string
-        enum:
-        - potentially_unintended_data_transfer
-        - potentially_unintended_data_access
-        - potentially_unintended_destructive_activity
-        - other
-    Error:
-      type: object
-      properties:
-        code:
-          anyOf:
-          - type: string
-          - type: 'null'
-        message:
-          type: string
-        param:
-          anyOf:
-          - type: string
-          - type: 'null'
-        type:
-          type: string
-        misalignment:
-          $ref: '#/components/schemas/MisalignmentErrorDetailsResource'
-      required:
-      - type
-      - message
-      - param
-      - code
-    ErrorResponse:
-      type: object
-      properties:
-        error:
-          $ref: '#/components/schemas/Error'
-      required:
-      - error
-    InviteProjectGroupBody:
-      type: object
-      description: Request payload for granting a group access to a project.
-      properties:
-        group_id:
-          type: string
-          description: Identifier of the group to add to the project.
-        role:
-          type: string
-          description: Identifier of the project role to grant to the group.
-      required:
-      - group_id
-      - role
-      x-oaiMeta:
-        example: "{\n    \"group_id\": \"group_01J1F8ABCDXYZ\",\n    \"role\": \"role_01J1F8PROJ\"\n}\n"
-    ProjectGroupDeletedResource:
-      type: object
-      description: Confirmation payload returned after removing a group from a project.
-      properties:
-        object:
-          type: string
-          enum:
-          - project.group.deleted
-          description: Always `project.group.deleted`.
-          x-stainless-const: true
-        deleted:
-          type: boolean
-          description: Whether the group membership in the project was removed.
-      required:
-      - object
-      - deleted
-      x-oaiMeta:
-        name: Project group deletion confirmation
-        example: "{\n    \"object\": \"project.group.deleted\",\n    \"deleted\": true\n}\n"
-    _MisalignmentSteer:
-      properties:
-        message:
-          type: string
-          description: The public continuation instruction.
-      type: object
-      required:
-      - message
-    ProjectGroupListResource:
-      type: object
-      description: Paginated list of groups that have access to a project.
-      properties:
-        object:
-          type: string
-          enum:
-          - list
-          description: Always `list`.
-          x-stainless-const: true
-        data:
-          type: array
-          description: Project group memberships returned in the current page.
-          items:
-            $ref: '#/components/schemas/ProjectGroup'
-        has_more:
-          type: boolean
-          description: Whether additional project group memberships are available.
-        next:
-          description: Cursor to fetch the next page of results, or `null` when there are no more results.
-          anyOf:
-          - type: string
-          - type: 'null'
-      required:
-      - object
-      - data
-      - has_more
-      - next
-      x-oaiMeta:
-        name: Project group list
-        example: "{\n    \"object\": \"list\",\n    \"data\": [\n        {\n            \"object\": \"project.group\",\n            \"project_id\": \"proj_abc123\",\n            \"group_id\": \"group_01J1F8ABCDXYZ\",\n            \"group_name\": \"Support Team\",\n            \"created_at\": 1711471533\n        }\n    ],\n    \"has_more\": false,\n    \"next\": null\n}\n"
-    MisalignmentErrorDetailsResource:
-      properties:
-        error_type:
-          $ref: '#/components/schemas/_MisalignmentErrorType'
-          description: An optional classification; clients must accept additional values.
-        detailed_explanation:
-          type: string
-          description: The public explanation for this block.
-        steer:
-          $ref: '#/components/schemas/_MisalignmentSteer'
-          description: An optional public continuation instruction.
-      type: object
-      required: []
     ProjectGroup:
       type: object
       description: Details about a group's membership in a project.
@@ -362,17 +238,130 @@ components:
       x-oaiMeta:
         name: The project group object
         example: "{\n    \"object\": \"project.group\",\n    \"project_id\": \"proj_abc123\",\n    \"group_id\": \"group_01J1F8ABCDXYZ\",\n    \"group_name\": \"Support Team\",\n    \"group_type\": \"group\",\n    \"created_at\": 1711471533\n}\n"
-    PermissionErrorResponse:
+    InviteProjectGroupBody:
+      type: object
+      description: Request payload for granting a group access to a project.
+      properties:
+        group_id:
+          type: string
+          description: Identifier of the group to add to the project.
+        role:
+          type: string
+          description: Identifier of the project role to grant to the group.
+      required:
+      - group_id
+      - role
+      x-oaiMeta:
+        example: "{\n    \"group_id\": \"group_01J1F8ABCDXYZ\",\n    \"role\": \"role_01J1F8PROJ\"\n}\n"
+    MisalignmentErrorDetailsResource:
+      properties:
+        error_type:
+          $ref: '#/components/schemas/_MisalignmentErrorType'
+          description: An optional classification; clients must accept additional values.
+        detailed_explanation:
+          type: string
+          description: The public explanation for this block.
+        steer:
+          $ref: '#/components/schemas/_MisalignmentSteer'
+          description: An optional public continuation instruction.
+      type: object
+      required: []
+    Error:
+      type: object
+      properties:
+        code:
+          anyOf:
+          - type: string
+          - type: 'null'
+        message:
+          type: string
+        param:
+          anyOf:
+          - type: string
+          - type: 'null'
+        type:
+          type: string
+        misalignment:
+          $ref: '#/components/schemas/MisalignmentErrorDetailsResource'
+      required:
+      - type
+      - message
+      - param
+      - code
+    _MisalignmentSteer:
+      properties:
+        message:
+          type: string
+          description: The public continuation instruction.
+      type: object
+      required:
+      - message
+    ProjectGroupListResource:
+      type: object
+      description: Paginated list of groups that have access to a project.
+      properties:
+        object:
+          type: string
+          enum:
+          - list
+          description: Always `list`.
+          x-stainless-const: true
+        data:
+          type: array
+          description: Project group memberships returned in the current page.
+          items:
+            $ref: '#/components/schemas/ProjectGroup'
+        has_more:
+          type: boolean
+          description: Whether additional project group memberships are available.
+        next:
+          description: Cursor to fetch the next page of results, or `null` when there are no more results.
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - object
+      - data
+      - has_more
+      - next
+      x-oaiMeta:
+        name: Project group list
+        example: "{\n    \"object\": \"list\",\n    \"data\": [\n        {\n            \"object\": \"project.group\",\n            \"project_id\": \"proj_abc123\",\n            \"group_id\": \"group_01J1F8ABCDXYZ\",\n            \"group_name\": \"Support Team\",\n            \"created_at\": 1711471533\n        }\n    ],\n    \"has_more\": false,\n    \"next\": null\n}\n"
+    ProjectGroupDeletedResource:
+      type: object
+      description: Confirmation payload returned after removing a group from a project.
+      properties:
+        object:
+          type: string
+          enum:
+          - project.group.deleted
+          description: Always `project.group.deleted`.
+          x-stainless-const: true
+        deleted:
+          type: boolean
+          description: Whether the group membership in the project was removed.
+      required:
+      - object
+      - deleted
+      x-oaiMeta:
+        name: Project group deletion confirmation
+        example: "{\n    \"object\": \"project.group.deleted\",\n    \"deleted\": true\n}\n"
+    ErrorResponse:
       type: object
       properties:
         error:
-          description: Details about the permission error.
-          anyOf:
-          - $ref: '#/components/schemas/Error'
-          - type: string
-            description: An explanation of the missing API permissions.
+          $ref: '#/components/schemas/Error'
       required:
       - error
+    _MisalignmentErrorType:
+      anyOf:
+      - type: string
+      - type: string
+        enum:
+        - potentially_unintended_data_transfer
+        - potentially_unintended_data_access
+        - potentially_unintended_destructive_activity
+        - other
     MisalignmentErrorDetailsResource_2:
       properties:
         review_target:
@@ -396,6 +385,17 @@ components:
           description: An optional public continuation instruction.
       type: object
       required: []
+    PermissionErrorResponse:
+      type: object
+      properties:
+        error:
+          description: Details about the permission error.
+          anyOf:
+          - $ref: '#/components/schemas/Error'
+          - type: string
+            description: An explanation of the missing API permissions.
+      required:
+      - error
     ProjectGroupListResource_2:
       type: object
       description: Paginated list of groups that have access to a project.

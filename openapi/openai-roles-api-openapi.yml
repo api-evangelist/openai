@@ -414,15 +414,28 @@ paths:
     - url: https://api.openai.com/v1
 components:
   schemas:
-    _MisalignmentErrorType:
-      anyOf:
-      - type: string
-      - type: string
-        enum:
-        - potentially_unintended_data_transfer
-        - potentially_unintended_data_access
-        - potentially_unintended_destructive_activity
-        - other
+    PublicCreateOrganizationRoleBody:
+      type: object
+      description: Request payload for creating a custom role.
+      properties:
+        role_name:
+          type: string
+          description: Unique name for the role.
+        permissions:
+          type: array
+          description: Permissions to grant to the role.
+          items:
+            type: string
+        description:
+          description: Optional description of the role.
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - role_name
+      - permissions
+      x-oaiMeta:
+        example: "{\n    \"role_name\": \"API Group Manager\",\n    \"permissions\": [\n        \"api.groups.read\",\n        \"api.groups.write\"\n    ],\n    \"description\": \"Allows managing organization groups\"\n}\n"
     PublicRoleListResource:
       type: object
       description: Paginated list of roles available on an organization or project.
@@ -454,6 +467,19 @@ components:
       x-oaiMeta:
         name: Role list
         example: "{\n    \"object\": \"list\",\n    \"data\": [\n        {\n            \"object\": \"role\",\n            \"id\": \"role_01J1F8ROLE01\",\n            \"name\": \"API Group Manager\",\n            \"description\": \"Allows managing organization groups\",\n            \"permissions\": [\n                \"api.groups.read\",\n                \"api.groups.write\"\n            ],\n            \"resource_type\": \"api.organization\",\n            \"predefined_role\": false\n        }\n    ],\n    \"has_more\": false,\n    \"next\": null\n}\n"
+    MisalignmentErrorDetailsResource:
+      properties:
+        error_type:
+          $ref: '#/components/schemas/_MisalignmentErrorType'
+          description: An optional classification; clients must accept additional values.
+        detailed_explanation:
+          type: string
+          description: The public explanation for this block.
+        steer:
+          $ref: '#/components/schemas/_MisalignmentSteer'
+          description: An optional public continuation instruction.
+      type: object
+      required: []
     Error:
       type: object
       properties:
@@ -499,13 +525,6 @@ components:
           - type: 'null'
       x-oaiMeta:
         example: "{\n    \"role_name\": \"API Group Manager\",\n    \"permissions\": [\n        \"api.groups.read\",\n        \"api.groups.write\"\n    ],\n    \"description\": \"Allows managing organization groups\"\n}\n"
-    ErrorResponse:
-      type: object
-      properties:
-        error:
-          $ref: '#/components/schemas/Error'
-      required:
-      - error
     RoleDeletedResource:
       type: object
       description: Confirmation payload returned after deleting a role.
@@ -529,28 +548,6 @@ components:
       x-oaiMeta:
         name: Role deletion confirmation
         example: "{\n    \"object\": \"role.deleted\",\n    \"id\": \"role_01J1F8ROLE01\",\n    \"deleted\": true\n}\n"
-    PublicCreateOrganizationRoleBody:
-      type: object
-      description: Request payload for creating a custom role.
-      properties:
-        role_name:
-          type: string
-          description: Unique name for the role.
-        permissions:
-          type: array
-          description: Permissions to grant to the role.
-          items:
-            type: string
-        description:
-          description: Optional description of the role.
-          anyOf:
-          - type: string
-          - type: 'null'
-      required:
-      - role_name
-      - permissions
-      x-oaiMeta:
-        example: "{\n    \"role_name\": \"API Group Manager\",\n    \"permissions\": [\n        \"api.groups.read\",\n        \"api.groups.write\"\n    ],\n    \"description\": \"Allows managing organization groups\"\n}\n"
     _MisalignmentSteer:
       properties:
         message:
@@ -559,19 +556,22 @@ components:
       type: object
       required:
       - message
-    MisalignmentErrorDetailsResource:
-      properties:
-        error_type:
-          $ref: '#/components/schemas/_MisalignmentErrorType'
-          description: An optional classification; clients must accept additional values.
-        detailed_explanation:
-          type: string
-          description: The public explanation for this block.
-        steer:
-          $ref: '#/components/schemas/_MisalignmentSteer'
-          description: An optional public continuation instruction.
+    ErrorResponse:
       type: object
-      required: []
+      properties:
+        error:
+          $ref: '#/components/schemas/Error'
+      required:
+      - error
+    _MisalignmentErrorType:
+      anyOf:
+      - type: string
+      - type: string
+        enum:
+        - potentially_unintended_data_transfer
+        - potentially_unintended_data_access
+        - potentially_unintended_destructive_activity
+        - other
     Role:
       type: object
       description: Details about a role that can be assigned through the public Roles API.
@@ -615,17 +615,6 @@ components:
       x-oaiMeta:
         name: The role object
         example: "{\n    \"object\": \"role\",\n    \"id\": \"role_01J1F8ROLE01\",\n    \"name\": \"API Group Manager\",\n    \"description\": \"Allows managing organization groups\",\n    \"permissions\": [\n        \"api.groups.read\",\n        \"api.groups.write\"\n    ],\n    \"resource_type\": \"api.organization\",\n    \"predefined_role\": false\n}\n"
-    PermissionErrorResponse:
-      type: object
-      properties:
-        error:
-          description: Details about the permission error.
-          anyOf:
-          - $ref: '#/components/schemas/Error'
-          - type: string
-            description: An explanation of the missing API permissions.
-      required:
-      - error
     MisalignmentErrorDetailsResource_2:
       properties:
         review_target:
@@ -649,6 +638,17 @@ components:
           description: An optional public continuation instruction.
       type: object
       required: []
+    PermissionErrorResponse:
+      type: object
+      properties:
+        error:
+          description: Details about the permission error.
+          anyOf:
+          - $ref: '#/components/schemas/Error'
+          - type: string
+            description: An explanation of the missing API permissions.
+      required:
+      - error
   responses:
     TooManyRequests:
       description: The request was rejected because a rate limit was exceeded.

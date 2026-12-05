@@ -1320,96 +1320,6 @@ paths:
     - url: https://api.openai.com/v1
 components:
   schemas:
-    UsageWebSearchCallsResult:
-      type: object
-      description: The aggregated web search calls usage details of the specific time bucket.
-      properties:
-        object:
-          type: string
-          enum:
-          - organization.usage.web_searches.result
-          x-stainless-const: true
-        num_model_requests:
-          type: integer
-          description: The count of model requests.
-        num_requests:
-          type: integer
-          description: The count of web search calls.
-        project_id:
-          anyOf:
-          - type: string
-            description: When `group_by=project_id`, this field provides the project ID of the grouped usage result.
-          - type: 'null'
-        user_id:
-          anyOf:
-          - type: string
-            description: When `group_by=user_id`, this field provides the user ID of the grouped usage result.
-          - type: 'null'
-        api_key_id:
-          anyOf:
-          - type: string
-            description: When `group_by=api_key_id`, this field provides the API key ID of the grouped usage result.
-          - type: 'null'
-        model:
-          anyOf:
-          - type: string
-            description: When `group_by=model`, this field provides the model name of the grouped usage result.
-          - type: 'null'
-        context_level:
-          anyOf:
-          - type: string
-            description: When `group_by=context_level`, this field provides the search context size of the grouped usage result.
-          - type: 'null'
-      required:
-      - object
-      - num_model_requests
-      - num_requests
-      x-oaiMeta:
-        name: Web search calls usage object
-        example: "{\n    \"object\": \"organization.usage.web_searches.result\",\n    \"num_model_requests\": 2,\n    \"num_requests\": 2,\n    \"project_id\": \"proj_abc\",\n    \"user_id\": \"user-abc\",\n    \"api_key_id\": \"key_abc\",\n    \"model\": \"gpt-6-astra\",\n    \"context_level\": \"medium\"\n}\n"
-    UsageAudioTranscriptionsResult:
-      type: object
-      description: The aggregated audio transcriptions usage details of the specific time bucket.
-      properties:
-        object:
-          type: string
-          enum:
-          - organization.usage.audio_transcriptions.result
-          x-stainless-const: true
-        seconds:
-          type: integer
-          format: int64
-          description: The number of seconds processed.
-        num_model_requests:
-          type: integer
-          description: The count of requests made to the model.
-        project_id:
-          anyOf:
-          - type: string
-            description: When `group_by=project_id`, this field provides the project ID of the grouped usage result.
-          - type: 'null'
-        user_id:
-          anyOf:
-          - type: string
-            description: When `group_by=user_id`, this field provides the user ID of the grouped usage result.
-          - type: 'null'
-        api_key_id:
-          anyOf:
-          - type: string
-            description: When `group_by=api_key_id`, this field provides the API key ID of the grouped usage result.
-          - type: 'null'
-        model:
-          anyOf:
-          - type: string
-            description: When `group_by=model`, this field provides the model name of the grouped usage result.
-          - type: 'null'
-      required:
-      - object
-      - seconds
-      - num_model_requests
-      x-oaiMeta:
-        name: Audio transcriptions usage object
-        example: "{\n    \"object\": \"organization.usage.audio_transcriptions.result\",\n    \"seconds\": 10,\n    \"num_model_requests\": 1,\n    \"project_id\": \"proj_abc\",\n    \"user_id\": \"user-abc\",\n    \"api_key_id\": \"key_abc\",\n    \"model\": \"tts-1\"\n}\n"
     UsageFileSearchCallsResult:
       type: object
       description: The aggregated file search calls usage details of the specific time bucket.
@@ -1479,18 +1389,19 @@ components:
       type: object
       required:
       - message
-    UsageAudioSpeechesResult:
+    UsageAudioTranscriptionsResult:
       type: object
-      description: The aggregated audio speeches usage details of the specific time bucket.
+      description: The aggregated audio transcriptions usage details of the specific time bucket.
       properties:
         object:
           type: string
           enum:
-          - organization.usage.audio_speeches.result
+          - organization.usage.audio_transcriptions.result
           x-stainless-const: true
-        characters:
+        seconds:
           type: integer
-          description: The number of characters processed.
+          format: int64
+          description: The number of seconds processed.
         num_model_requests:
           type: integer
           description: The count of requests made to the model.
@@ -1516,117 +1427,93 @@ components:
           - type: 'null'
       required:
       - object
-      - characters
+      - seconds
       - num_model_requests
       x-oaiMeta:
-        name: Audio speeches usage object
-        example: "{\n    \"object\": \"organization.usage.audio_speeches.result\",\n    \"characters\": 45,\n    \"num_model_requests\": 1,\n    \"project_id\": \"proj_abc\",\n    \"user_id\": \"user-abc\",\n    \"api_key_id\": \"key_abc\",\n    \"model\": \"tts-1\"\n}\n"
-    UsageVectorStoresResult:
-      type: object
-      description: The aggregated vector stores usage details of the specific time bucket.
-      properties:
-        object:
-          type: string
-          enum:
-          - organization.usage.vector_stores.result
-          x-stainless-const: true
-        usage_bytes:
-          type: integer
-          description: The vector stores usage in bytes.
-        project_id:
-          anyOf:
-          - type: string
-            description: When `group_by=project_id`, this field provides the project ID of the grouped usage result.
-          - type: 'null'
-      required:
-      - object
-      - usage_bytes
-      x-oaiMeta:
-        name: Vector stores usage object
-        example: "{\n    \"object\": \"organization.usage.vector_stores.result\",\n    \"usage_bytes\": 1024,\n    \"project_id\": \"proj_abc\"\n}\n"
-    UsageModerationsResult:
-      type: object
-      description: The aggregated moderations usage details of the specific time bucket.
-      properties:
-        object:
-          type: string
-          enum:
-          - organization.usage.moderations.result
-          x-stainless-const: true
-        input_tokens:
-          type: integer
-          description: The aggregated number of input tokens used.
-        num_model_requests:
-          type: integer
-          description: The count of requests made to the model.
-        project_id:
-          anyOf:
-          - type: string
-            description: When `group_by=project_id`, this field provides the project ID of the grouped usage result.
-          - type: 'null'
-        user_id:
-          anyOf:
-          - type: string
-            description: When `group_by=user_id`, this field provides the user ID of the grouped usage result.
-          - type: 'null'
-        api_key_id:
-          anyOf:
-          - type: string
-            description: When `group_by=api_key_id`, this field provides the API key ID of the grouped usage result.
-          - type: 'null'
-        model:
-          anyOf:
-          - type: string
-            description: When `group_by=model`, this field provides the model name of the grouped usage result.
-          - type: 'null'
-      required:
-      - object
-      - input_tokens
-      - num_model_requests
-      x-oaiMeta:
-        name: Moderations usage object
-        example: "{\n    \"object\": \"organization.usage.moderations.result\",\n    \"input_tokens\": 20,\n    \"num_model_requests\": 2,\n    \"project_id\": \"proj_abc\",\n    \"user_id\": \"user-abc\",\n    \"api_key_id\": \"key_abc\",\n    \"model\": \"text-moderation\"\n}\n"
-    ErrorResponse:
-      type: object
-      properties:
-        error:
-          $ref: '#/components/schemas/Error'
-      required:
-      - error
-    UsageTimeBucket:
+        name: Audio transcriptions usage object
+        example: "{\n    \"object\": \"organization.usage.audio_transcriptions.result\",\n    \"seconds\": 10,\n    \"num_model_requests\": 1,\n    \"project_id\": \"proj_abc\",\n    \"user_id\": \"user-abc\",\n    \"api_key_id\": \"key_abc\",\n    \"model\": \"tts-1\"\n}\n"
+    UsageResponse:
       type: object
       properties:
         object:
           type: string
           enum:
-          - bucket
+          - page
           x-stainless-const: true
-        start_time:
-          type: integer
-        end_time:
-          type: integer
-        results:
+        data:
           type: array
           items:
-            oneOf:
-            - $ref: '#/components/schemas/UsageCompletionsResult'
-            - $ref: '#/components/schemas/UsageEmbeddingsResult'
-            - $ref: '#/components/schemas/UsageModerationsResult'
-            - $ref: '#/components/schemas/UsageImagesResult'
-            - $ref: '#/components/schemas/UsageAudioSpeechesResult'
-            - $ref: '#/components/schemas/UsageAudioTranscriptionsResult'
-            - $ref: '#/components/schemas/UsageVectorStoresResult'
-            - $ref: '#/components/schemas/UsageCodeInterpreterSessionsResult'
-            - $ref: '#/components/schemas/UsageFileSearchCallsResult'
-            - $ref: '#/components/schemas/UsageWebSearchCallsResult'
-            - $ref: '#/components/schemas/CostsResult'
-            discriminator:
-              propertyName: object
+            $ref: '#/components/schemas/UsageTimeBucket'
+        has_more:
+          type: boolean
+        next_page:
+          anyOf:
+          - type: string
+          - type: 'null'
       required:
       - object
-      - start_time
-      - end_time
-      - results
+      - data
+      - has_more
+      - next_page
+    CostsResult:
+      type: object
+      description: The aggregated costs details of the specific time bucket.
+      properties:
+        object:
+          type: string
+          enum:
+          - organization.costs.result
+          x-stainless-const: true
+        amount:
+          type: object
+          description: The monetary value in its associated currency.
+          properties:
+            value:
+              type: number
+              description: The numeric value of the cost.
+            currency:
+              type: string
+              description: Lowercase ISO-4217 currency e.g. "usd"
+        line_item:
+          anyOf:
+          - type: string
+            description: When `group_by=line_item`, this field provides the line item of the grouped costs result.
+          - type: 'null'
+        project_id:
+          anyOf:
+          - type: string
+            description: When `group_by=project_id`, this field provides the project ID of the grouped costs result.
+          - type: 'null'
+        api_key_id:
+          anyOf:
+          - type: string
+            description: When `group_by=api_key_id`, this field provides the API Key ID of the grouped costs result.
+          - type: 'null'
+        quantity:
+          anyOf:
+          - type: number
+            description: When `group_by=line_item`, this field provides the quantity of the grouped costs result.
+          - type: 'null'
+        quantity_unit:
+          description: The unit of the `quantity` value. If no single supported unit applies to the result, this field is `null`.
+          anyOf:
+          - type: string
+          - type: string
+            enum:
+            - tokens
+            - 1000_tokens
+            - duration_seconds
+            - duration_minutes
+            - duration_hours
+            - gibibyte_hours
+            - images
+            - characters
+          - type: 'null'
+      required:
+      - object
+      x-oaiMeta:
+        name: Costs object
+        example: "{\n    \"object\": \"organization.costs.result\",\n    \"amount\": {\n      \"value\": 0.06,\n      \"currency\": \"usd\"\n    },\n    \"line_item\": \"gpt-6-astra, input_tokens\",\n    \"project_id\": \"proj_abc\",\n    \"quantity\": 10000,\n    \"quantity_unit\": \"tokens\"\n}\n"
     UsageEmbeddingsResult:
       type: object
       description: The aggregated embeddings usage details of the specific time bucket.
@@ -1669,6 +1556,28 @@ components:
       x-oaiMeta:
         name: Embeddings usage object
         example: "{\n    \"object\": \"organization.usage.embeddings.result\",\n    \"input_tokens\": 20,\n    \"num_model_requests\": 2,\n    \"project_id\": \"proj_abc\",\n    \"user_id\": \"user-abc\",\n    \"api_key_id\": \"key_abc\",\n    \"model\": \"text-embedding-ada-002-v2\"\n}\n"
+    Error:
+      type: object
+      properties:
+        code:
+          anyOf:
+          - type: string
+          - type: 'null'
+        message:
+          type: string
+        param:
+          anyOf:
+          - type: string
+          - type: 'null'
+        type:
+          type: string
+        misalignment:
+          $ref: '#/components/schemas/MisalignmentErrorDetailsResource'
+      required:
+      - type
+      - message
+      - param
+      - code
     UsageCompletionsResult:
       type: object
       description: The aggregated completions usage details of the specific time bucket.
@@ -1761,6 +1670,48 @@ components:
       x-oaiMeta:
         name: Completions usage object
         example: "{\n    \"object\": \"organization.usage.completions.result\",\n    \"input_tokens\": 5000,\n    \"input_cached_tokens\": 1800,\n    \"input_cache_write_tokens\": 200,\n    \"input_uncached_tokens\": 3000,\n    \"output_tokens\": 1000,\n    \"input_text_tokens\": 2500,\n    \"output_text_tokens\": 800,\n    \"input_cached_text_tokens\": 1500,\n    \"input_audio_tokens\": 300,\n    \"input_cached_audio_tokens\": 100,\n    \"output_audio_tokens\": 100,\n    \"input_image_tokens\": 200,\n    \"input_cached_image_tokens\": 200,\n    \"output_image_tokens\": 100,\n    \"num_model_requests\": 5,\n    \"project_id\": \"proj_abc\",\n    \"user_id\": \"user-abc\",\n    \"api_key_id\": \"key_abc\",\n    \"model\": \"gpt-6-astra\",\n    \"batch\": false,\n    \"service_tier\": \"default\"\n}\n"
+    UsageAudioSpeechesResult:
+      type: object
+      description: The aggregated audio speeches usage details of the specific time bucket.
+      properties:
+        object:
+          type: string
+          enum:
+          - organization.usage.audio_speeches.result
+          x-stainless-const: true
+        characters:
+          type: integer
+          description: The number of characters processed.
+        num_model_requests:
+          type: integer
+          description: The count of requests made to the model.
+        project_id:
+          anyOf:
+          - type: string
+            description: When `group_by=project_id`, this field provides the project ID of the grouped usage result.
+          - type: 'null'
+        user_id:
+          anyOf:
+          - type: string
+            description: When `group_by=user_id`, this field provides the user ID of the grouped usage result.
+          - type: 'null'
+        api_key_id:
+          anyOf:
+          - type: string
+            description: When `group_by=api_key_id`, this field provides the API key ID of the grouped usage result.
+          - type: 'null'
+        model:
+          anyOf:
+          - type: string
+            description: When `group_by=model`, this field provides the model name of the grouped usage result.
+          - type: 'null'
+      required:
+      - object
+      - characters
+      - num_model_requests
+      x-oaiMeta:
+        name: Audio speeches usage object
+        example: "{\n    \"object\": \"organization.usage.audio_speeches.result\",\n    \"characters\": 45,\n    \"num_model_requests\": 1,\n    \"project_id\": \"proj_abc\",\n    \"user_id\": \"user-abc\",\n    \"api_key_id\": \"key_abc\",\n    \"model\": \"tts-1\"\n}\n"
     _MisalignmentErrorType:
       anyOf:
       - type: string
@@ -1770,6 +1721,71 @@ components:
         - potentially_unintended_data_access
         - potentially_unintended_destructive_activity
         - other
+    UsageModerationsResult:
+      type: object
+      description: The aggregated moderations usage details of the specific time bucket.
+      properties:
+        object:
+          type: string
+          enum:
+          - organization.usage.moderations.result
+          x-stainless-const: true
+        input_tokens:
+          type: integer
+          description: The aggregated number of input tokens used.
+        num_model_requests:
+          type: integer
+          description: The count of requests made to the model.
+        project_id:
+          anyOf:
+          - type: string
+            description: When `group_by=project_id`, this field provides the project ID of the grouped usage result.
+          - type: 'null'
+        user_id:
+          anyOf:
+          - type: string
+            description: When `group_by=user_id`, this field provides the user ID of the grouped usage result.
+          - type: 'null'
+        api_key_id:
+          anyOf:
+          - type: string
+            description: When `group_by=api_key_id`, this field provides the API key ID of the grouped usage result.
+          - type: 'null'
+        model:
+          anyOf:
+          - type: string
+            description: When `group_by=model`, this field provides the model name of the grouped usage result.
+          - type: 'null'
+      required:
+      - object
+      - input_tokens
+      - num_model_requests
+      x-oaiMeta:
+        name: Moderations usage object
+        example: "{\n    \"object\": \"organization.usage.moderations.result\",\n    \"input_tokens\": 20,\n    \"num_model_requests\": 2,\n    \"project_id\": \"proj_abc\",\n    \"user_id\": \"user-abc\",\n    \"api_key_id\": \"key_abc\",\n    \"model\": \"text-moderation\"\n}\n"
+    UsageVectorStoresResult:
+      type: object
+      description: The aggregated vector stores usage details of the specific time bucket.
+      properties:
+        object:
+          type: string
+          enum:
+          - organization.usage.vector_stores.result
+          x-stainless-const: true
+        usage_bytes:
+          type: integer
+          description: The vector stores usage in bytes.
+        project_id:
+          anyOf:
+          - type: string
+            description: When `group_by=project_id`, this field provides the project ID of the grouped usage result.
+          - type: 'null'
+      required:
+      - object
+      - usage_bytes
+      x-oaiMeta:
+        name: Vector stores usage object
+        example: "{\n    \"object\": \"organization.usage.vector_stores.result\",\n    \"usage_bytes\": 1024,\n    \"project_id\": \"proj_abc\"\n}\n"
     UsageImagesResult:
       type: object
       description: The aggregated images usage details of the specific time bucket.
@@ -1822,110 +1838,6 @@ components:
       x-oaiMeta:
         name: Images usage object
         example: "{\n    \"object\": \"organization.usage.images.result\",\n    \"images\": 2,\n    \"num_model_requests\": 2,\n    \"size\": \"1024x1024\",\n    \"source\": \"image.generation\",\n    \"project_id\": \"proj_abc\",\n    \"user_id\": \"user-abc\",\n    \"api_key_id\": \"key_abc\",\n    \"model\": \"dall-e-3\"\n}\n"
-    UsageResponse:
-      type: object
-      properties:
-        object:
-          type: string
-          enum:
-          - page
-          x-stainless-const: true
-        data:
-          type: array
-          items:
-            $ref: '#/components/schemas/UsageTimeBucket'
-        has_more:
-          type: boolean
-        next_page:
-          anyOf:
-          - type: string
-          - type: 'null'
-      required:
-      - object
-      - data
-      - has_more
-      - next_page
-    CostsResult:
-      type: object
-      description: The aggregated costs details of the specific time bucket.
-      properties:
-        object:
-          type: string
-          enum:
-          - organization.costs.result
-          x-stainless-const: true
-        amount:
-          type: object
-          description: The monetary value in its associated currency.
-          properties:
-            value:
-              type: number
-              description: The numeric value of the cost.
-            currency:
-              type: string
-              description: Lowercase ISO-4217 currency e.g. "usd"
-        line_item:
-          anyOf:
-          - type: string
-            description: When `group_by=line_item`, this field provides the line item of the grouped costs result.
-          - type: 'null'
-        project_id:
-          anyOf:
-          - type: string
-            description: When `group_by=project_id`, this field provides the project ID of the grouped costs result.
-          - type: 'null'
-        api_key_id:
-          anyOf:
-          - type: string
-            description: When `group_by=api_key_id`, this field provides the API Key ID of the grouped costs result.
-          - type: 'null'
-        quantity:
-          anyOf:
-          - type: number
-            description: When `group_by=line_item`, this field provides the quantity of the grouped costs result.
-          - type: 'null'
-        quantity_unit:
-          description: The unit of the `quantity` value. If no single supported unit applies to the result, this field is `null`.
-          anyOf:
-          - type: string
-          - type: string
-            enum:
-            - tokens
-            - 1000_tokens
-            - duration_seconds
-            - duration_minutes
-            - duration_hours
-            - gibibyte_hours
-            - images
-            - characters
-          - type: 'null'
-      required:
-      - object
-      x-oaiMeta:
-        name: Costs object
-        example: "{\n    \"object\": \"organization.costs.result\",\n    \"amount\": {\n      \"value\": 0.06,\n      \"currency\": \"usd\"\n    },\n    \"line_item\": \"gpt-6-astra, input_tokens\",\n    \"project_id\": \"proj_abc\",\n    \"quantity\": 10000,\n    \"quantity_unit\": \"tokens\"\n}\n"
-    Error:
-      type: object
-      properties:
-        code:
-          anyOf:
-          - type: string
-          - type: 'null'
-        message:
-          type: string
-        param:
-          anyOf:
-          - type: string
-          - type: 'null'
-        type:
-          type: string
-        misalignment:
-          $ref: '#/components/schemas/MisalignmentErrorDetailsResource'
-      required:
-      - type
-      - message
-      - param
-      - code
     MisalignmentErrorDetailsResource:
       properties:
         error_type:
@@ -1939,18 +1851,10 @@ components:
           description: An optional public continuation instruction.
       type: object
       required: []
-    UsageWebSearchCallsResult_2:
+    UsageWebSearchCallsResult:
       type: object
       description: The aggregated web search calls usage details of the specific time bucket.
       properties:
-        api_source:
-          description: When grouped by `api_source`, `agents_api` identifies attributed Agents API activity and `unlabeled` includes all records without published source attribution, including historical and unknown origins. Unlabeled does not imply direct API usage. Without source grouping, this field is null.
-          anyOf:
-          - type: string
-            enum:
-            - agents_api
-            - unlabeled
-          - type: 'null'
         object:
           type: string
           enum:
@@ -1994,6 +1898,119 @@ components:
       x-oaiMeta:
         name: Web search calls usage object
         example: "{\n    \"object\": \"organization.usage.web_searches.result\",\n    \"num_model_requests\": 2,\n    \"num_requests\": 2,\n    \"project_id\": \"proj_abc\",\n    \"user_id\": \"user-abc\",\n    \"api_key_id\": \"key_abc\",\n    \"model\": \"gpt-6-astra\",\n    \"context_level\": \"medium\"\n}\n"
+    UsageTimeBucket:
+      type: object
+      properties:
+        object:
+          type: string
+          enum:
+          - bucket
+          x-stainless-const: true
+        start_time:
+          type: integer
+        end_time:
+          type: integer
+        results:
+          type: array
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/UsageCompletionsResult'
+            - $ref: '#/components/schemas/UsageEmbeddingsResult'
+            - $ref: '#/components/schemas/UsageModerationsResult'
+            - $ref: '#/components/schemas/UsageImagesResult'
+            - $ref: '#/components/schemas/UsageAudioSpeechesResult'
+            - $ref: '#/components/schemas/UsageAudioTranscriptionsResult'
+            - $ref: '#/components/schemas/UsageVectorStoresResult'
+            - $ref: '#/components/schemas/UsageCodeInterpreterSessionsResult'
+            - $ref: '#/components/schemas/UsageFileSearchCallsResult'
+            - $ref: '#/components/schemas/UsageWebSearchCallsResult'
+            - $ref: '#/components/schemas/CostsResult'
+            discriminator:
+              propertyName: object
+      required:
+      - object
+      - start_time
+      - end_time
+      - results
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          $ref: '#/components/schemas/Error'
+      required:
+      - error
+    CostsResult_2:
+      type: object
+      description: The aggregated costs details of the specific time bucket.
+      properties:
+        api_source:
+          description: When grouped by `api_source`, `agents_api` identifies attributed Agents API activity and `unlabeled` includes all records without published source attribution, including historical and unknown origins. Unlabeled does not imply direct API usage. Without source grouping, this field is null.
+          anyOf:
+          - type: string
+            enum:
+            - agents_api
+            - unlabeled
+          - type: 'null'
+        object:
+          type: string
+          enum:
+          - organization.costs.result
+          x-stainless-const: true
+        amount:
+          type: object
+          description: The monetary value in its associated currency.
+          properties:
+            value:
+              type: number
+              description: The numeric value of the cost.
+            currency:
+              type: string
+              description: Lowercase ISO-4217 currency e.g. "usd"
+        line_item:
+          anyOf:
+          - type: string
+            description: When `group_by=line_item`, this field provides the line item of the grouped costs result.
+          - type: 'null'
+        project_id:
+          anyOf:
+          - type: string
+            description: When `group_by=project_id`, this field provides the project ID of the grouped costs result.
+          - type: 'null'
+        user_id:
+          anyOf:
+          - type: string
+            description: When `group_by=user_id`, this field provides the user ID of the grouped costs result.
+          - type: 'null'
+        api_key_id:
+          anyOf:
+          - type: string
+            description: When `group_by=api_key_id`, this field provides the API Key ID of the grouped costs result.
+          - type: 'null'
+        quantity:
+          anyOf:
+          - type: number
+            description: When `group_by=line_item`, this field provides the quantity of the grouped costs result.
+          - type: 'null'
+        quantity_unit:
+          description: The unit of the `quantity` value. If no single supported unit applies to the result, this field is `null`.
+          anyOf:
+          - type: string
+          - type: string
+            enum:
+            - tokens
+            - 1000_tokens
+            - duration_seconds
+            - duration_minutes
+            - duration_hours
+            - gibibyte_hours
+            - images
+            - characters
+          - type: 'null'
+      required:
+      - object
+      x-oaiMeta:
+        name: Costs object
+        example: "{\n    \"object\": \"organization.costs.result\",\n    \"amount\": {\n      \"value\": 0.06,\n      \"currency\": \"usd\"\n    },\n    \"line_item\": \"gpt-6-astra, input_tokens\",\n    \"project_id\": \"proj_abc\",\n    \"quantity\": 10000,\n    \"quantity_unit\": \"tokens\"\n}\n"
     UsageCompletionsResult_2:
       type: object
       description: The aggregated completions usage details of the specific time bucket.
@@ -2097,89 +2114,6 @@ components:
       x-oaiMeta:
         name: Completions usage object
         example: "{\n    \"object\": \"organization.usage.completions.result\",\n    \"input_tokens\": 5000,\n    \"input_cached_tokens\": 1800,\n    \"input_cache_write_tokens\": 150,\n    \"input_cache_write_12h_tokens\": 50,\n    \"input_uncached_tokens\": 3000,\n    \"output_tokens\": 1000,\n    \"input_text_tokens\": 2500,\n    \"output_text_tokens\": 800,\n    \"input_cached_text_tokens\": 1500,\n    \"input_audio_tokens\": 300,\n    \"input_cached_audio_tokens\": 100,\n    \"output_audio_tokens\": 100,\n    \"input_image_tokens\": 200,\n    \"input_cached_image_tokens\": 200,\n    \"output_image_tokens\": 100,\n    \"num_model_requests\": 5,\n    \"project_id\": \"proj_abc\",\n    \"user_id\": \"user-abc\",\n    \"api_key_id\": \"key_abc\",\n    \"model\": \"gpt-6-astra\",\n    \"batch\": false,\n    \"service_tier\": \"default\"\n}\n"
-    CostsResult_2:
-      type: object
-      description: The aggregated costs details of the specific time bucket.
-      properties:
-        api_source:
-          description: When grouped by `api_source`, `agents_api` identifies attributed Agents API activity and `unlabeled` includes all records without published source attribution, including historical and unknown origins. Unlabeled does not imply direct API usage. Without source grouping, this field is null.
-          anyOf:
-          - type: string
-            enum:
-            - agents_api
-            - unlabeled
-          - type: 'null'
-        object:
-          type: string
-          enum:
-          - organization.costs.result
-          x-stainless-const: true
-        amount:
-          type: object
-          description: The monetary value in its associated currency.
-          properties:
-            value:
-              type: number
-              description: The numeric value of the cost.
-            currency:
-              type: string
-              description: Lowercase ISO-4217 currency e.g. "usd"
-        line_item:
-          anyOf:
-          - type: string
-            description: When `group_by=line_item`, this field provides the line item of the grouped costs result.
-          - type: 'null'
-        project_id:
-          anyOf:
-          - type: string
-            description: When `group_by=project_id`, this field provides the project ID of the grouped costs result.
-          - type: 'null'
-        user_id:
-          anyOf:
-          - type: string
-            description: When `group_by=user_id`, this field provides the user ID of the grouped costs result.
-          - type: 'null'
-        api_key_id:
-          anyOf:
-          - type: string
-            description: When `group_by=api_key_id`, this field provides the API Key ID of the grouped costs result.
-          - type: 'null'
-        quantity:
-          anyOf:
-          - type: number
-            description: When `group_by=line_item`, this field provides the quantity of the grouped costs result.
-          - type: 'null'
-        quantity_unit:
-          description: The unit of the `quantity` value. If no single supported unit applies to the result, this field is `null`.
-          anyOf:
-          - type: string
-          - type: string
-            enum:
-            - tokens
-            - 1000_tokens
-            - duration_seconds
-            - duration_minutes
-            - duration_hours
-            - gibibyte_hours
-            - images
-            - characters
-          - type: 'null'
-      required:
-      - object
-      x-oaiMeta:
-        name: Costs object
-        example: "{\n    \"object\": \"organization.costs.result\",\n    \"amount\": {\n      \"value\": 0.06,\n      \"currency\": \"usd\"\n    },\n    \"line_item\": \"gpt-6-astra, input_tokens\",\n    \"project_id\": \"proj_abc\",\n    \"quantity\": 10000,\n    \"quantity_unit\": \"tokens\"\n}\n"
-    PermissionErrorResponse:
-      type: object
-      properties:
-        error:
-          description: Details about the permission error.
-          anyOf:
-          - $ref: '#/components/schemas/Error'
-          - type: string
-            description: An explanation of the missing API permissions.
-      required:
-      - error
     MisalignmentErrorDetailsResource_2:
       properties:
         review_target:
@@ -2203,6 +2137,72 @@ components:
           description: An optional public continuation instruction.
       type: object
       required: []
+    PermissionErrorResponse:
+      type: object
+      properties:
+        error:
+          description: Details about the permission error.
+          anyOf:
+          - $ref: '#/components/schemas/Error'
+          - type: string
+            description: An explanation of the missing API permissions.
+      required:
+      - error
+    UsageWebSearchCallsResult_2:
+      type: object
+      description: The aggregated web search calls usage details of the specific time bucket.
+      properties:
+        api_source:
+          description: When grouped by `api_source`, `agents_api` identifies attributed Agents API activity and `unlabeled` includes all records without published source attribution, including historical and unknown origins. Unlabeled does not imply direct API usage. Without source grouping, this field is null.
+          anyOf:
+          - type: string
+            enum:
+            - agents_api
+            - unlabeled
+          - type: 'null'
+        object:
+          type: string
+          enum:
+          - organization.usage.web_searches.result
+          x-stainless-const: true
+        num_model_requests:
+          type: integer
+          description: The count of model requests.
+        num_requests:
+          type: integer
+          description: The count of web search calls.
+        project_id:
+          anyOf:
+          - type: string
+            description: When `group_by=project_id`, this field provides the project ID of the grouped usage result.
+          - type: 'null'
+        user_id:
+          anyOf:
+          - type: string
+            description: When `group_by=user_id`, this field provides the user ID of the grouped usage result.
+          - type: 'null'
+        api_key_id:
+          anyOf:
+          - type: string
+            description: When `group_by=api_key_id`, this field provides the API key ID of the grouped usage result.
+          - type: 'null'
+        model:
+          anyOf:
+          - type: string
+            description: When `group_by=model`, this field provides the model name of the grouped usage result.
+          - type: 'null'
+        context_level:
+          anyOf:
+          - type: string
+            description: When `group_by=context_level`, this field provides the search context size of the grouped usage result.
+          - type: 'null'
+      required:
+      - object
+      - num_model_requests
+      - num_requests
+      x-oaiMeta:
+        name: Web search calls usage object
+        example: "{\n    \"object\": \"organization.usage.web_searches.result\",\n    \"num_model_requests\": 2,\n    \"num_requests\": 2,\n    \"project_id\": \"proj_abc\",\n    \"user_id\": \"user-abc\",\n    \"api_key_id\": \"key_abc\",\n    \"model\": \"gpt-6-astra\",\n    \"context_level\": \"medium\"\n}\n"
   responses:
     TooManyRequests:
       description: The request was rejected because a rate limit was exceeded.

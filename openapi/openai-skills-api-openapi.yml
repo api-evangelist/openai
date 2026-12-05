@@ -368,15 +368,163 @@ paths:
     - url: https://api.openai.com/v1
 components:
   schemas:
-    _MisalignmentErrorType:
-      anyOf:
-      - type: string
-      - type: string
-        enum:
-        - potentially_unintended_data_transfer
-        - potentially_unintended_data_access
-        - potentially_unintended_destructive_activity
-        - other
+    DeletedSkillResource:
+      properties:
+        object:
+          type: string
+          enum:
+          - skill.deleted
+          default: skill.deleted
+          x-stainless-const: true
+        deleted:
+          type: boolean
+        id:
+          type: string
+      type: object
+      required:
+      - object
+      - deleted
+      - id
+    SkillResource:
+      properties:
+        id:
+          type: string
+          description: Unique identifier for the skill.
+        object:
+          type: string
+          enum:
+          - skill
+          description: The object type, which is `skill`.
+          default: skill
+          x-stainless-const: true
+        name:
+          type: string
+          description: Name of the skill.
+        description:
+          type: string
+          description: Description of the skill.
+        created_at:
+          type: integer
+          format: unixtime
+          description: Unix timestamp (seconds) for when the skill was created.
+        default_version:
+          type: string
+          description: Default version for the skill.
+        latest_version:
+          type: string
+          description: Latest version for the skill.
+      type: object
+      required:
+      - id
+      - object
+      - name
+      - description
+      - created_at
+      - default_version
+      - latest_version
+    CreateSkillVersionBody:
+      properties:
+        files:
+          oneOf:
+          - items:
+              type: string
+              format: binary
+            type: array
+            maxItems: 500
+            description: Skill files to upload (directory upload) or a single zip file.
+          - type: string
+            format: binary
+            description: Skill zip file to upload.
+        default:
+          type: boolean
+          description: Whether to set this version as the default.
+      type: object
+      required:
+      - files
+      title: Create skill version request
+      description: Uploads a new immutable version of a skill.
+    SkillVersionResource:
+      properties:
+        object:
+          type: string
+          enum:
+          - skill.version
+          description: The object type, which is `skill.version`.
+          default: skill.version
+          x-stainless-const: true
+        id:
+          type: string
+          description: Unique identifier for the skill version.
+        skill_id:
+          type: string
+          description: Identifier of the skill for this version.
+        version:
+          type: string
+          description: Version number for this skill.
+        created_at:
+          type: integer
+          format: unixtime
+          description: Unix timestamp (seconds) for when the version was created.
+        name:
+          type: string
+          description: Name of the skill version.
+        description:
+          type: string
+          description: Description of the skill version.
+      type: object
+      required:
+      - object
+      - id
+      - skill_id
+      - version
+      - created_at
+      - name
+      - description
+    MisalignmentErrorDetailsResource:
+      properties:
+        error_type:
+          $ref: '#/components/schemas/_MisalignmentErrorType'
+          description: An optional classification; clients must accept additional values.
+        detailed_explanation:
+          type: string
+          description: The public explanation for this block.
+        steer:
+          $ref: '#/components/schemas/_MisalignmentSteer'
+          description: An optional public continuation instruction.
+      type: object
+      required: []
+    Error:
+      type: object
+      properties:
+        code:
+          anyOf:
+          - type: string
+          - type: 'null'
+        message:
+          type: string
+        param:
+          anyOf:
+          - type: string
+          - type: 'null'
+        type:
+          type: string
+        misalignment:
+          $ref: '#/components/schemas/MisalignmentErrorDetailsResource'
+      required:
+      - type
+      - message
+      - param
+      - code
+    SetDefaultSkillVersionBody:
+      properties:
+        default_version:
+          type: string
+          description: The skill version number to set as default.
+      type: object
+      required:
+      - default_version
+      title: Update skill request
+      description: Updates the default version pointer for a skill.
     SkillVersionListResource:
       properties:
         object:
@@ -411,66 +559,49 @@ components:
       - first_id
       - last_id
       - has_more
-    Error:
-      type: object
+    _MisalignmentErrorType:
+      anyOf:
+      - type: string
+      - type: string
+        enum:
+        - potentially_unintended_data_transfer
+        - potentially_unintended_data_access
+        - potentially_unintended_destructive_activity
+        - other
+    _MisalignmentSteer:
       properties:
-        code:
-          anyOf:
-          - type: string
-          - type: 'null'
         message:
           type: string
-        param:
-          anyOf:
-          - type: string
-          - type: 'null'
-        type:
-          type: string
-        misalignment:
-          $ref: '#/components/schemas/MisalignmentErrorDetailsResource'
+          description: The public continuation instruction.
+      type: object
       required:
-      - type
       - message
-      - param
-      - code
-    CreateSkillVersionBody:
+    DeletedSkillVersionResource:
       properties:
-        files:
-          oneOf:
-          - items:
-              type: string
-              format: binary
-            type: array
-            maxItems: 500
-            description: Skill files to upload (directory upload) or a single zip file.
-          - type: string
-            format: binary
-            description: Skill zip file to upload.
-        default:
-          type: boolean
-          description: Whether to set this version as the default.
-      type: object
-      required:
-      - files
-      title: Create skill version request
-      description: Uploads a new immutable version of a skill.
-    ErrorResponse:
-      type: object
-      properties:
-        error:
-          $ref: '#/components/schemas/Error'
-      required:
-      - error
-    SetDefaultSkillVersionBody:
-      properties:
-        default_version:
+        object:
           type: string
-          description: The skill version number to set as default.
+          enum:
+          - skill.version.deleted
+          default: skill.version.deleted
+          x-stainless-const: true
+        deleted:
+          type: boolean
+        id:
+          type: string
+        version:
+          type: string
+          description: The deleted skill version.
       type: object
       required:
-      - default_version
-      title: Update skill request
-      description: Updates the default version pointer for a skill.
+      - object
+      - deleted
+      - id
+      - version
+    OrderEnum:
+      type: string
+      enum:
+      - asc
+      - desc
     SkillListResource:
       properties:
         object:
@@ -523,144 +654,13 @@ components:
       - files
       title: Create skill request
       description: Uploads a skill either as a directory (multipart `files[]`) or as a single zip file.
-    _MisalignmentSteer:
-      properties:
-        message:
-          type: string
-          description: The public continuation instruction.
+    ErrorResponse:
       type: object
+      properties:
+        error:
+          $ref: '#/components/schemas/Error'
       required:
-      - message
-    DeletedSkillVersionResource:
-      properties:
-        object:
-          type: string
-          enum:
-          - skill.version.deleted
-          default: skill.version.deleted
-          x-stainless-const: true
-        deleted:
-          type: boolean
-        id:
-          type: string
-        version:
-          type: string
-          description: The deleted skill version.
-      type: object
-      required:
-      - object
-      - deleted
-      - id
-      - version
-    SkillResource:
-      properties:
-        id:
-          type: string
-          description: Unique identifier for the skill.
-        object:
-          type: string
-          enum:
-          - skill
-          description: The object type, which is `skill`.
-          default: skill
-          x-stainless-const: true
-        name:
-          type: string
-          description: Name of the skill.
-        description:
-          type: string
-          description: Description of the skill.
-        created_at:
-          type: integer
-          format: unixtime
-          description: Unix timestamp (seconds) for when the skill was created.
-        default_version:
-          type: string
-          description: Default version for the skill.
-        latest_version:
-          type: string
-          description: Latest version for the skill.
-      type: object
-      required:
-      - id
-      - object
-      - name
-      - description
-      - created_at
-      - default_version
-      - latest_version
-    OrderEnum:
-      type: string
-      enum:
-      - asc
-      - desc
-    MisalignmentErrorDetailsResource:
-      properties:
-        error_type:
-          $ref: '#/components/schemas/_MisalignmentErrorType'
-          description: An optional classification; clients must accept additional values.
-        detailed_explanation:
-          type: string
-          description: The public explanation for this block.
-        steer:
-          $ref: '#/components/schemas/_MisalignmentSteer'
-          description: An optional public continuation instruction.
-      type: object
-      required: []
-    SkillVersionResource:
-      properties:
-        object:
-          type: string
-          enum:
-          - skill.version
-          description: The object type, which is `skill.version`.
-          default: skill.version
-          x-stainless-const: true
-        id:
-          type: string
-          description: Unique identifier for the skill version.
-        skill_id:
-          type: string
-          description: Identifier of the skill for this version.
-        version:
-          type: string
-          description: Version number for this skill.
-        created_at:
-          type: integer
-          format: unixtime
-          description: Unix timestamp (seconds) for when the version was created.
-        name:
-          type: string
-          description: Name of the skill version.
-        description:
-          type: string
-          description: Description of the skill version.
-      type: object
-      required:
-      - object
-      - id
-      - skill_id
-      - version
-      - created_at
-      - name
-      - description
-    DeletedSkillResource:
-      properties:
-        object:
-          type: string
-          enum:
-          - skill.deleted
-          default: skill.deleted
-          x-stainless-const: true
-        deleted:
-          type: boolean
-        id:
-          type: string
-      type: object
-      required:
-      - object
-      - deleted
-      - id
+      - error
     MisalignmentErrorDetailsResource_2:
       properties:
         review_target:
