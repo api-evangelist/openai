@@ -1039,6 +1039,181 @@ paths:
     - url: https://api.openai.com/v1
 components:
   schemas:
+    PermissionErrorResponse:
+      type: object
+      properties:
+        error:
+          description: Details about the permission error.
+          anyOf:
+          - $ref: '#/components/schemas/Error'
+          - type: string
+            description: An explanation of the missing API permissions.
+      required:
+      - error
+    ProjectRateLimit:
+      type: object
+      description: Represents a project rate limit config.
+      properties:
+        object:
+          type: string
+          enum:
+          - project.rate_limit
+          description: The object type, which is always `project.rate_limit`
+          x-stainless-const: true
+        id:
+          type: string
+          description: The identifier, which can be referenced in API endpoints.
+        model:
+          type: string
+          description: The model this rate limit applies to.
+        max_requests_per_1_minute:
+          type: integer
+          description: The maximum requests per minute.
+        max_tokens_per_1_minute:
+          type: integer
+          description: The maximum tokens per minute.
+        max_images_per_1_minute:
+          type: integer
+          description: The maximum images per minute. Only present for relevant models.
+        max_audio_megabytes_per_1_minute:
+          type: integer
+          description: The maximum audio megabytes per minute. Only present for relevant models.
+        max_requests_per_1_day:
+          type: integer
+          description: The maximum requests per day. Only present for relevant models.
+        batch_1_day_max_input_tokens:
+          type: integer
+          description: The maximum batch input tokens per day. Only present for relevant models.
+      required:
+      - object
+      - id
+      - model
+      - max_requests_per_1_minute
+      - max_tokens_per_1_minute
+      x-oaiMeta:
+        name: The project rate limit object
+        example: "{\n    \"object\": \"project.rate_limit\",\n    \"id\": \"rl_ada\",\n    \"model\": \"ada\",\n    \"max_requests_per_1_minute\": 600,\n    \"max_tokens_per_1_minute\": 150000,\n    \"max_images_per_1_minute\": 10\n}\n"
+    ProjectServiceAccountCreateResponse:
+      type: object
+      properties:
+        object:
+          type: string
+          enum:
+          - organization.project.service_account
+          x-stainless-const: true
+        id:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+          enum:
+          - member
+          - none
+          description: 'Service accounts created with default project membership have role `member`. Accounts created with `create_service_account_only` have role `none`.
+
+            '
+        created_at:
+          type: integer
+          format: unixtime
+        api_key:
+          anyOf:
+          - $ref: '#/components/schemas/ProjectServiceAccountApiKey'
+          - type: 'null'
+      required:
+      - object
+      - id
+      - name
+      - role
+      - created_at
+      - api_key
+    ProjectModelPermissions:
+      type: object
+      description: Represents the model allowlist or denylist policy for a project.
+      properties:
+        object:
+          type: string
+          enum:
+          - project.model_permissions
+          description: The object type, which is always `project.model_permissions`.
+          x-stainless-const: true
+        mode:
+          type: string
+          enum:
+          - allow_list
+          - deny_list
+          description: Whether the project uses an allowlist or a denylist.
+        model_ids:
+          type: array
+          items:
+            type: string
+          description: The model IDs included in the model permissions policy.
+      required:
+      - object
+      - mode
+      - model_ids
+      x-oaiMeta:
+        name: The project model permissions object
+        example: "{\n    \"object\": \"project.model_permissions\",\n    \"mode\": \"allow_list\",\n    \"model_ids\": [\n        \"gpt-6-astra\",\n        \"o3\"\n    ]\n}\n"
+    UpdateProjectServiceAccountBody:
+      type: object
+      description: Parameters for updating a project service account.
+      properties:
+        name:
+          type: string
+          description: The updated service account name.
+        role:
+          type: string
+          enum:
+          - member
+          - owner
+          description: The updated service account role.
+    _MisalignmentSteer:
+      properties:
+        message:
+          type: string
+          description: The public continuation instruction.
+      type: object
+      required:
+      - message
+    Error:
+      type: object
+      properties:
+        code:
+          anyOf:
+          - type: string
+          - type: 'null'
+        message:
+          type: string
+        param:
+          anyOf:
+          - type: string
+          - type: 'null'
+        type:
+          type: string
+        misalignment:
+          $ref: '#/components/schemas/MisalignmentErrorDetailsResource'
+      required:
+      - type
+      - message
+      - param
+      - code
+    ProjectApiKeyDeleteResponse:
+      type: object
+      properties:
+        object:
+          type: string
+          enum:
+          - organization.project.api_key.deleted
+          x-stainless-const: true
+        id:
+          type: string
+        deleted:
+          type: boolean
+      required:
+      - object
+      - id
+      - deleted
     ProjectModelPermissionsDeleteResponse:
       type: object
       description: Confirmation payload returned after deleting project model permissions.
@@ -1058,38 +1233,77 @@ components:
       x-oaiMeta:
         name: Project model permissions deletion confirmation
         example: "{\n    \"object\": \"project.model_permissions.deleted\",\n    \"deleted\": true\n}\n"
-    ProjectUserDeleteResponse:
+    ProjectUserListResponse:
+      type: object
+      properties:
+        object:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectUser'
+        first_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+        last_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+        has_more:
+          type: boolean
+      required:
+      - object
+      - data
+      - has_more
+    MisalignmentErrorDetailsResource:
+      properties:
+        error_type:
+          $ref: '#/components/schemas/_MisalignmentErrorType'
+          description: An optional classification; clients must accept additional values.
+        detailed_explanation:
+          type: string
+          description: The public explanation for this block.
+        steer:
+          $ref: '#/components/schemas/_MisalignmentSteer'
+          description: An optional public continuation instruction.
+      type: object
+      required: []
+    _MisalignmentErrorType:
+      anyOf:
+      - type: string
+      - type: string
+        enum:
+        - potentially_unintended_data_transfer
+        - potentially_unintended_data_access
+        - potentially_unintended_destructive_activity
+        - other
+    ProjectListResponse:
       type: object
       properties:
         object:
           type: string
           enum:
-          - organization.project.user.deleted
+          - list
           x-stainless-const: true
-        id:
-          type: string
-        deleted:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Project'
+        first_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+        last_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+        has_more:
           type: boolean
       required:
       - object
-      - id
-      - deleted
-    ProjectApiKeyDeleteResponse:
-      type: object
-      properties:
-        object:
-          type: string
-          enum:
-          - organization.project.api_key.deleted
-          x-stainless-const: true
-        id:
-          type: string
-        deleted:
-          type: boolean
-      required:
-      - object
-      - id
-      - deleted
+      - data
+      - has_more
     ProjectApiKey:
       type: object
       description: Represents an individual API key in a project.
@@ -1156,86 +1370,6 @@ components:
       x-oaiMeta:
         name: The project API key object
         example: "{\n    \"object\": \"organization.project.api_key\",\n    \"redacted_value\": \"sk-abc...def\",\n    \"name\": \"My API Key\",\n    \"created_at\": 1711471533,\n    \"expires_at\": 1714063533,\n    \"last_used_at\": 1711471534,\n    \"id\": \"key_abc\",\n    \"owner_project_access\": \"active\",\n    \"owner\": {\n        \"type\": \"user\",\n        \"user\": {\n            \"id\": \"user_abc\",\n            \"name\": \"First Last\",\n            \"email\": \"user@example.com\",\n            \"role\": \"owner\",\n            \"created_at\": 1711471533\n        }\n    }\n}\n"
-    ProjectServiceAccountCreateResponse:
-      type: object
-      properties:
-        object:
-          type: string
-          enum:
-          - organization.project.service_account
-          x-stainless-const: true
-        id:
-          type: string
-        name:
-          type: string
-        role:
-          type: string
-          enum:
-          - member
-          - none
-          description: 'Service accounts created with default project membership have role `member`. Accounts created with `create_service_account_only` have role `none`.
-
-            '
-        created_at:
-          type: integer
-          format: unixtime
-        api_key:
-          anyOf:
-          - $ref: '#/components/schemas/ProjectServiceAccountApiKey'
-          - type: 'null'
-      required:
-      - object
-      - id
-      - name
-      - role
-      - created_at
-      - api_key
-    ProjectUser:
-      type: object
-      description: Represents an individual user in a project.
-      properties:
-        object:
-          type: string
-          enum:
-          - organization.project.user
-          description: The object type, which is always `organization.project.user`
-          x-stainless-const: true
-        id:
-          type: string
-          description: The identifier, which can be referenced in API endpoints
-        name:
-          anyOf:
-          - type: string
-          - type: 'null'
-          description: The name of the user
-        email:
-          anyOf:
-          - type: string
-          - type: 'null'
-          description: The email address of the user
-        role:
-          type: string
-          description: '`owner` or `member`'
-        added_at:
-          type: integer
-          format: unixtime
-          description: The Unix timestamp (in seconds) of when the project was added.
-      required:
-      - object
-      - id
-      - role
-      - added_at
-      x-oaiMeta:
-        name: The project user object
-        example: "{\n    \"object\": \"organization.project.user\",\n    \"id\": \"user_abc\",\n    \"name\": \"First Last\",\n    \"email\": \"user@example.com\",\n    \"role\": \"owner\",\n    \"added_at\": 1711471533\n}\n"
-    ProjectUserUpdateRequest:
-      type: object
-      properties:
-        role:
-          anyOf:
-          - type: string
-          - type: 'null'
-          description: '`owner` or `member`'
     ProjectServiceAccountListResponse:
       type: object
       properties:
@@ -1262,120 +1396,34 @@ components:
       - object
       - data
       - has_more
-    _MisalignmentSteer:
-      properties:
-        message:
-          type: string
-          description: The public continuation instruction.
-      type: object
-      required:
-      - message
-    ProjectApiKeyOwnerServiceAccount:
-      type: object
-      description: The service account that owns a project API key.
-      properties:
-        id:
-          type: string
-          description: The identifier, which can be referenced in API endpoints
-        name:
-          type: string
-          description: The name of the service account.
-        created_at:
-          type: integer
-          format: unixtime
-          description: The Unix timestamp (in seconds) of when the service account was created.
-        role:
-          type: string
-          description: The service account's project role.
-      required:
-      - id
-      - name
-      - created_at
-      - role
-    PublicProjectResidency:
-      type: string
-      enum:
-      - GLOBAL
-      - US_STORAGE_PROCESSING
-      - EU_STORAGE_PROCESSING
-      - JP_STORAGE
-      - KR_STORAGE
-      - CA_STORAGE
-      - SG_STORAGE
-      - IN_STORAGE
-      - AU_STORAGE
-      - GB_STORAGE
-      - AE_STORAGE
-      - AE_STORAGE_PROCESSING
-    ProjectCreateRequest:
+    ProjectUpdateRequest:
       type: object
       properties:
         name:
-          type: string
-          description: The friendly name of the project, this name appears in reports.
-        geography:
           anyOf:
           - type: string
           - type: 'null'
-          deprecated: true
-          description: 'Create the project with the specified data residency region. Your organization must have access to Data residency functionality in order to use. See [data residency controls](https://developers.openai.com/api/docs/guides/your-data#data-residency-controls) to review the functionality and limitations of setting this field.
-
-            Deprecated: use `residency` instead. Do not provide both `geography` and `residency`.'
-        residency:
-          anyOf:
-          - $ref: '#/components/schemas/PublicProjectResidency'
-          - type: 'null'
-          description: Create the project with the specified residency configuration. Your organization must have access to the requested residency configuration in order to use it. See [data residency controls](https://developers.openai.com/api/docs/guides/your-data#data-residency-controls) to review the functionality and limitations of setting this field.
+          description: The updated name of the project, this name appears in reports.
         external_key_id:
           anyOf:
           - type: string
           - type: 'null'
           description: External key ID to associate with the project.
-      required:
-      - name
-    ProjectServiceAccountApiKey:
-      type: object
-      properties:
-        object:
-          type: string
-          enum:
-          - organization.project.service_account.api_key
-          description: The object type, which is always `organization.project.service_account.api_key`
-          x-stainless-const: true
-        value:
-          type: string
-        name:
-          type: string
-        created_at:
-          type: integer
-          format: unixtime
-        expires_at:
+        geography:
           anyOf:
-          - type: integer
-            format: unixtime
+          - type: string
           - type: 'null'
-          description: The Unix timestamp (in seconds) when the API key expires, or null if it does not expire.
-        id:
-          type: string
-      required:
-      - object
-      - value
-      - name
-      - created_at
-      - id
-    UpdateProjectServiceAccountBody:
+          deprecated: true
+          description: 'Geography for the project.
+
+            Deprecated: use `residency` when creating a project to configure data residency. This field is retained for backward compatibility.'
+    ErrorResponse:
       type: object
-      description: Parameters for updating a project service account.
       properties:
-        name:
-          type: string
-          description: The updated service account name.
-        role:
-          type: string
-          enum:
-          - member
-          - owner
-          description: The updated service account role.
+        error:
+          $ref: '#/components/schemas/Error'
+      required:
+      - error
     ProjectModelPermissionsUpdateRequest:
       type: object
       properties:
@@ -1393,118 +1441,42 @@ components:
       required:
       - mode
       - model_ids
-    ProjectUserCreateRequest:
+    ProjectServiceAccount:
       type: object
+      description: Represents an individual service account in a project.
       properties:
-        user_id:
-          anyOf:
-          - type: string
-          - type: 'null'
-          description: The ID of the user.
-        email:
-          anyOf:
-          - type: string
-          - type: 'null'
-          description: Email of the user to add.
+        object:
+          type: string
+          enum:
+          - organization.project.service_account
+          description: The object type, which is always `organization.project.service_account`
+          x-stainless-const: true
+        id:
+          type: string
+          description: The identifier, which can be referenced in API endpoints
+        name:
+          type: string
+          description: The name of the service account
         role:
           type: string
-          description: '`owner` or `member`'
+          enum:
+          - owner
+          - member
+          - none
+          description: '`owner`, `member`, or `none`'
+        created_at:
+          type: integer
+          format: unixtime
+          description: The Unix timestamp (in seconds) of when the service account was created
       required:
+      - object
+      - id
+      - name
       - role
-    ProjectUserListResponse:
-      type: object
-      properties:
-        object:
-          type: string
-        data:
-          type: array
-          items:
-            $ref: '#/components/schemas/ProjectUser'
-        first_id:
-          anyOf:
-          - type: string
-          - type: 'null'
-        last_id:
-          anyOf:
-          - type: string
-          - type: 'null'
-        has_more:
-          type: boolean
-      required:
-      - object
-      - data
-      - has_more
-    ProjectModelPermissions:
-      type: object
-      description: Represents the model allowlist or denylist policy for a project.
-      properties:
-        object:
-          type: string
-          enum:
-          - project.model_permissions
-          description: The object type, which is always `project.model_permissions`.
-          x-stainless-const: true
-        mode:
-          type: string
-          enum:
-          - allow_list
-          - deny_list
-          description: Whether the project uses an allowlist or a denylist.
-        model_ids:
-          type: array
-          items:
-            type: string
-          description: The model IDs included in the model permissions policy.
-      required:
-      - object
-      - mode
-      - model_ids
+      - created_at
       x-oaiMeta:
-        name: The project model permissions object
-        example: "{\n    \"object\": \"project.model_permissions\",\n    \"mode\": \"allow_list\",\n    \"model_ids\": [\n        \"gpt-6-astra\",\n        \"o3\"\n    ]\n}\n"
-    ProjectRateLimitUpdateRequest:
-      type: object
-      properties:
-        max_requests_per_1_minute:
-          type: integer
-          description: The maximum requests per minute.
-        max_tokens_per_1_minute:
-          type: integer
-          description: The maximum tokens per minute.
-        max_images_per_1_minute:
-          type: integer
-          description: The maximum images per minute. Only relevant for certain models.
-        max_audio_megabytes_per_1_minute:
-          type: integer
-          description: The maximum audio megabytes per minute. Only relevant for certain models.
-        max_requests_per_1_day:
-          type: integer
-          description: The maximum requests per day. Only relevant for certain models.
-        batch_1_day_max_input_tokens:
-          type: integer
-          description: The maximum batch input tokens per day. Only relevant for certain models.
-    Error:
-      type: object
-      properties:
-        code:
-          anyOf:
-          - type: string
-          - type: 'null'
-        message:
-          type: string
-        param:
-          anyOf:
-          - type: string
-          - type: 'null'
-        type:
-          type: string
-        misalignment:
-          $ref: '#/components/schemas/MisalignmentErrorDetailsResource'
-      required:
-      - type
-      - message
-      - param
-      - code
+        name: The project service account object
+        example: "{\n    \"object\": \"organization.project.service_account\",\n    \"id\": \"svc_acct_abc\",\n    \"name\": \"Service Account\",\n    \"role\": \"owner\",\n    \"created_at\": 1711471533\n}\n"
     ProjectServiceAccountCreateRequest:
       type: object
       properties:
@@ -1573,31 +1545,81 @@ components:
       x-oaiMeta:
         name: The project object
         example: "{\n    \"id\": \"proj_abc\",\n    \"object\": \"organization.project\",\n    \"name\": \"Project example\",\n    \"created_at\": 1711471533,\n    \"archived_at\": null,\n    \"status\": \"active\",\n    \"external_key_id\": null\n}\n"
-    _MisalignmentErrorType:
-      anyOf:
-      - type: string
-      - type: string
-        enum:
-        - potentially_unintended_data_transfer
-        - potentially_unintended_data_access
-        - potentially_unintended_destructive_activity
-        - other
-    ProjectRateLimit:
+    ProjectCreateRequest:
       type: object
-      description: Represents a project rate limit config.
+      properties:
+        name:
+          type: string
+          description: The friendly name of the project, this name appears in reports.
+        geography:
+          anyOf:
+          - type: string
+          - type: 'null'
+          deprecated: true
+          description: 'Create the project with the specified data residency region. Your organization must have access to Data residency functionality in order to use. See [data residency controls](https://developers.openai.com/api/docs/guides/your-data#data-residency-controls) to review the functionality and limitations of setting this field.
+
+            Deprecated: use `residency` instead. Do not provide both `geography` and `residency`.'
+        residency:
+          anyOf:
+          - $ref: '#/components/schemas/PublicProjectResidency'
+          - type: 'null'
+          description: Create the project with the specified residency configuration. Your organization must have access to the requested residency configuration in order to use it. See [data residency controls](https://developers.openai.com/api/docs/guides/your-data#data-residency-controls) to review the functionality and limitations of setting this field.
+        external_key_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: External key ID to associate with the project.
+      required:
+      - name
+    ProjectUserUpdateRequest:
+      type: object
+      properties:
+        role:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: '`owner` or `member`'
+    ProjectUser:
+      type: object
+      description: Represents an individual user in a project.
       properties:
         object:
           type: string
           enum:
-          - project.rate_limit
-          description: The object type, which is always `project.rate_limit`
+          - organization.project.user
+          description: The object type, which is always `organization.project.user`
           x-stainless-const: true
         id:
           type: string
-          description: The identifier, which can be referenced in API endpoints.
-        model:
+          description: The identifier, which can be referenced in API endpoints
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: The name of the user
+        email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: The email address of the user
+        role:
           type: string
-          description: The model this rate limit applies to.
+          description: '`owner` or `member`'
+        added_at:
+          type: integer
+          format: unixtime
+          description: The Unix timestamp (in seconds) of when the project was added.
+      required:
+      - object
+      - id
+      - role
+      - added_at
+      x-oaiMeta:
+        name: The project user object
+        example: "{\n    \"object\": \"organization.project.user\",\n    \"id\": \"user_abc\",\n    \"name\": \"First Last\",\n    \"email\": \"user@example.com\",\n    \"role\": \"owner\",\n    \"added_at\": 1711471533\n}\n"
+    ProjectRateLimitUpdateRequest:
+      type: object
+      properties:
         max_requests_per_1_minute:
           type: integer
           description: The maximum requests per minute.
@@ -1606,38 +1628,16 @@ components:
           description: The maximum tokens per minute.
         max_images_per_1_minute:
           type: integer
-          description: The maximum images per minute. Only present for relevant models.
+          description: The maximum images per minute. Only relevant for certain models.
         max_audio_megabytes_per_1_minute:
           type: integer
-          description: The maximum audio megabytes per minute. Only present for relevant models.
+          description: The maximum audio megabytes per minute. Only relevant for certain models.
         max_requests_per_1_day:
           type: integer
-          description: The maximum requests per day. Only present for relevant models.
+          description: The maximum requests per day. Only relevant for certain models.
         batch_1_day_max_input_tokens:
           type: integer
-          description: The maximum batch input tokens per day. Only present for relevant models.
-      required:
-      - object
-      - id
-      - model
-      - max_requests_per_1_minute
-      - max_tokens_per_1_minute
-      x-oaiMeta:
-        name: The project rate limit object
-        example: "{\n    \"object\": \"project.rate_limit\",\n    \"id\": \"rl_ada\",\n    \"model\": \"ada\",\n    \"max_requests_per_1_minute\": 600,\n    \"max_tokens_per_1_minute\": 150000,\n    \"max_images_per_1_minute\": 10\n}\n"
-    MisalignmentErrorDetailsResource:
-      properties:
-        error_type:
-          $ref: '#/components/schemas/_MisalignmentErrorType'
-          description: An optional classification; clients must accept additional values.
-        detailed_explanation:
-          type: string
-          description: The public explanation for this block.
-        steer:
-          $ref: '#/components/schemas/_MisalignmentSteer'
-          description: An optional public continuation instruction.
-      type: object
-      required: []
+          description: The maximum batch input tokens per day. Only relevant for certain models.
     ProjectRateLimitListResponse:
       type: object
       properties:
@@ -1664,133 +1664,52 @@ components:
       - object
       - data
       - has_more
-    ProjectServiceAccount:
+    ProjectUserDeleteResponse:
       type: object
-      description: Represents an individual service account in a project.
       properties:
         object:
           type: string
           enum:
-          - organization.project.service_account
-          description: The object type, which is always `organization.project.service_account`
+          - organization.project.user.deleted
           x-stainless-const: true
         id:
           type: string
-          description: The identifier, which can be referenced in API endpoints
-        name:
-          type: string
-          description: The name of the service account
-        role:
-          type: string
-          enum:
-          - owner
-          - member
-          - none
-          description: '`owner`, `member`, or `none`'
-        created_at:
-          type: integer
-          format: unixtime
-          description: The Unix timestamp (in seconds) of when the service account was created
+        deleted:
+          type: boolean
       required:
       - object
       - id
-      - name
-      - role
-      - created_at
-      x-oaiMeta:
-        name: The project service account object
-        example: "{\n    \"object\": \"organization.project.service_account\",\n    \"id\": \"svc_acct_abc\",\n    \"name\": \"Service Account\",\n    \"role\": \"owner\",\n    \"created_at\": 1711471533\n}\n"
-    PermissionErrorResponse:
-      type: object
-      properties:
-        error:
-          description: Details about the permission error.
-          anyOf:
-          - $ref: '#/components/schemas/Error'
-          - type: string
-            description: An explanation of the missing API permissions.
-      required:
-      - error
-    ProjectApiKeyListResponse:
+      - deleted
+    ProjectServiceAccountApiKey:
       type: object
       properties:
         object:
           type: string
           enum:
-          - list
+          - organization.project.service_account.api_key
+          description: The object type, which is always `organization.project.service_account.api_key`
           x-stainless-const: true
-        data:
-          type: array
-          items:
-            $ref: '#/components/schemas/ProjectApiKey'
-        first_id:
-          anyOf:
-          - type: string
-          - type: 'null'
-        last_id:
-          anyOf:
-          - type: string
-          - type: 'null'
-        has_more:
-          type: boolean
-      required:
-      - object
-      - data
-      - has_more
-    ProjectListResponse:
-      type: object
-      properties:
-        object:
+        value:
           type: string
-          enum:
-          - list
-          x-stainless-const: true
-        data:
-          type: array
-          items:
-            $ref: '#/components/schemas/Project'
-        first_id:
-          anyOf:
-          - type: string
-          - type: 'null'
-        last_id:
-          anyOf:
-          - type: string
-          - type: 'null'
-        has_more:
-          type: boolean
-      required:
-      - object
-      - data
-      - has_more
-    ProjectUpdateRequest:
-      type: object
-      properties:
         name:
+          type: string
+        created_at:
+          type: integer
+          format: unixtime
+        expires_at:
           anyOf:
-          - type: string
+          - type: integer
+            format: unixtime
           - type: 'null'
-          description: The updated name of the project, this name appears in reports.
-        external_key_id:
-          anyOf:
-          - type: string
-          - type: 'null'
-          description: External key ID to associate with the project.
-        geography:
-          anyOf:
-          - type: string
-          - type: 'null'
-          deprecated: true
-          description: 'Geography for the project.
-
-            Deprecated: use `residency` when creating a project to configure data residency. This field is retained for backward compatibility.'
-    ErrorResponse:
-      type: object
-      properties:
-        error:
-          $ref: '#/components/schemas/Error'
+          description: The Unix timestamp (in seconds) when the API key expires, or null if it does not expire.
+        id:
+          type: string
       required:
-      - error
+      - object
+      - value
+      - name
+      - created_at
+      - id
     ProjectApiKeyOwnerUser:
       type: object
       description: The user that owns a project API key.
@@ -1833,6 +1752,87 @@ components:
       - object
       - id
       - deleted
+    ProjectUserCreateRequest:
+      type: object
+      properties:
+        user_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: The ID of the user.
+        email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Email of the user to add.
+        role:
+          type: string
+          description: '`owner` or `member`'
+      required:
+      - role
+    ProjectApiKeyListResponse:
+      type: object
+      properties:
+        object:
+          type: string
+          enum:
+          - list
+          x-stainless-const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectApiKey'
+        first_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+        last_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+        has_more:
+          type: boolean
+      required:
+      - object
+      - data
+      - has_more
+    PublicProjectResidency:
+      type: string
+      enum:
+      - GLOBAL
+      - US_STORAGE_PROCESSING
+      - EU_STORAGE_PROCESSING
+      - JP_STORAGE
+      - KR_STORAGE
+      - CA_STORAGE
+      - SG_STORAGE
+      - IN_STORAGE
+      - AU_STORAGE
+      - GB_STORAGE
+      - AE_STORAGE
+      - AE_STORAGE_PROCESSING
+    ProjectApiKeyOwnerServiceAccount:
+      type: object
+      description: The service account that owns a project API key.
+      properties:
+        id:
+          type: string
+          description: The identifier, which can be referenced in API endpoints
+        name:
+          type: string
+          description: The name of the service account.
+        created_at:
+          type: integer
+          format: unixtime
+          description: The Unix timestamp (in seconds) of when the service account was created.
+        role:
+          type: string
+          description: The service account's project role.
+      required:
+      - id
+      - name
+      - created_at
+      - role
     MisalignmentErrorDetailsResource_2:
       properties:
         review_target:

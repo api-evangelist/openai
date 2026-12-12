@@ -195,22 +195,32 @@ paths:
     - url: https://api.openai.com/v1
 components:
   schemas:
-    UserDeleteResponse:
+    UserListResponse:
       type: object
       properties:
         object:
           type: string
           enum:
-          - organization.user.deleted
+          - list
           x-stainless-const: true
-        id:
-          type: string
-        deleted:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        first_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+        last_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+        has_more:
           type: boolean
       required:
       - object
-      - id
-      - deleted
+      - data
+      - has_more
     MisalignmentErrorDetailsResource:
       properties:
         error_type:
@@ -224,28 +234,15 @@ components:
           description: An optional public continuation instruction.
       type: object
       required: []
-    Error:
-      type: object
-      properties:
-        code:
-          anyOf:
-          - type: string
-          - type: 'null'
-        message:
-          type: string
-        param:
-          anyOf:
-          - type: string
-          - type: 'null'
-        type:
-          type: string
-        misalignment:
-          $ref: '#/components/schemas/MisalignmentErrorDetailsResource'
-      required:
-      - type
-      - message
-      - param
-      - code
+    _MisalignmentErrorType:
+      anyOf:
+      - type: string
+      - type: string
+        enum:
+        - potentially_unintended_data_transfer
+        - potentially_unintended_data_access
+        - potentially_unintended_destructive_activity
+        - other
     PermissionErrorResponse:
       type: object
       properties:
@@ -257,46 +254,6 @@ components:
             description: An explanation of the missing API permissions.
       required:
       - error
-    _MisalignmentErrorType:
-      anyOf:
-      - type: string
-      - type: string
-        enum:
-        - potentially_unintended_data_transfer
-        - potentially_unintended_data_access
-        - potentially_unintended_destructive_activity
-        - other
-    _MisalignmentSteer:
-      properties:
-        message:
-          type: string
-          description: The public continuation instruction.
-      type: object
-      required:
-      - message
-    UserRoleUpdateRequest:
-      type: object
-      properties:
-        role:
-          anyOf:
-          - type: string
-          - type: 'null'
-          description: '`owner` or `reader`'
-        role_id:
-          anyOf:
-          - type: string
-          - type: 'null'
-          description: Role ID to assign to the user.
-        technical_level:
-          anyOf:
-          - type: string
-          - type: 'null'
-          description: Technical level metadata.
-        developer_persona:
-          anyOf:
-          - type: string
-          - type: 'null'
-          description: Developer persona metadata.
     User:
       type: object
       description: Represents an individual `user` within an organization.
@@ -447,32 +404,75 @@ components:
           $ref: '#/components/schemas/Error'
       required:
       - error
-    UserListResponse:
+    UserRoleUpdateRequest:
+      type: object
+      properties:
+        role:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: '`owner` or `reader`'
+        role_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Role ID to assign to the user.
+        technical_level:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Technical level metadata.
+        developer_persona:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: Developer persona metadata.
+    _MisalignmentSteer:
+      properties:
+        message:
+          type: string
+          description: The public continuation instruction.
+      type: object
+      required:
+      - message
+    Error:
+      type: object
+      properties:
+        code:
+          anyOf:
+          - type: string
+          - type: 'null'
+        message:
+          type: string
+        param:
+          anyOf:
+          - type: string
+          - type: 'null'
+        type:
+          type: string
+        misalignment:
+          $ref: '#/components/schemas/MisalignmentErrorDetailsResource'
+      required:
+      - type
+      - message
+      - param
+      - code
+    UserDeleteResponse:
       type: object
       properties:
         object:
           type: string
           enum:
-          - list
+          - organization.user.deleted
           x-stainless-const: true
-        data:
-          type: array
-          items:
-            $ref: '#/components/schemas/User'
-        first_id:
-          anyOf:
-          - type: string
-          - type: 'null'
-        last_id:
-          anyOf:
-          - type: string
-          - type: 'null'
-        has_more:
+        id:
+          type: string
+        deleted:
           type: boolean
       required:
       - object
-      - data
-      - has_more
+      - id
+      - deleted
     MisalignmentErrorDetailsResource_2:
       properties:
         review_target:

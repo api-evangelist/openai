@@ -83,13 +83,47 @@ paths:
     - url: https://api.openai.com/v1
 components:
   schemas:
-    SafetyAlertErrorType:
+    SafetyCaseNotice:
+      properties:
+        type:
+          $ref: '#/components/schemas/SafetyCaseNoticeType'
+      type: object
+      required:
+      - type
+    SafetyCaseNoticeType:
       type: string
       enum:
-      - potentially_unintended_data_transfer
-      - potentially_unintended_data_access
-      - potentially_unintended_destructive_activity
-      - other
+      - warning
+      - deactivation
+    SafetyCaseResource:
+      properties:
+        id:
+          type: string
+        object:
+          type: string
+          enum:
+          - safety.case
+          default: safety.case
+          x-stainless-const: true
+        created_at:
+          type: integer
+          format: unixtime
+        entity_identifier:
+          type: string
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+        notice:
+          $ref: '#/components/schemas/SafetyCaseNotice'
+      type: object
+      required:
+      - id
+      - object
+      - created_at
+      - entity_identifier
+      - reason
+      - notice
     SafetyAlertResource:
       properties:
         id:
@@ -130,47 +164,52 @@ components:
       - request_paused
       - error_type
       - reason
-    SafetyCaseNoticeType:
+    SafetyAlertErrorType:
       type: string
       enum:
-      - warning
-      - deactivation
-    SafetyCaseNotice:
+      - potentially_unintended_data_transfer
+      - potentially_unintended_data_access
+      - potentially_unintended_destructive_activity
+      - other
+    MisalignmentErrorDetailsResource:
       properties:
-        type:
-          $ref: '#/components/schemas/SafetyCaseNoticeType'
-      type: object
-      required:
-      - type
-    SafetyCaseResource:
-      properties:
-        id:
-          type: string
-        object:
-          type: string
-          enum:
-          - safety.case
-          default: safety.case
-          x-stainless-const: true
-        created_at:
-          type: integer
-          format: unixtime
-        entity_identifier:
-          type: string
-        reason:
+        review_target:
           anyOf:
-          - type: string
+          - not:
+              pattern: '[^A-Za-z0-9._~:-]'
+            type: string
+            maxLength: 96
+            minLength: 1
+            pattern: ^[A-Za-z0-9._~:-]+$
+            description: An opaque target for explicitly continuing this review, or null when unavailable.
           - type: 'null'
-        notice:
-          $ref: '#/components/schemas/SafetyCaseNotice'
+        error_type:
+          $ref: '#/components/schemas/_MisalignmentErrorType'
+          description: An optional classification; clients must accept additional values.
+        detailed_explanation:
+          type: string
+          description: The public explanation for this block.
+        steer:
+          $ref: '#/components/schemas/_MisalignmentSteer'
+          description: An optional public continuation instruction.
       type: object
+      required: []
+    _MisalignmentErrorType:
+      anyOf:
+      - type: string
+      - type: string
+        enum:
+        - potentially_unintended_data_transfer
+        - potentially_unintended_data_access
+        - potentially_unintended_destructive_activity
+        - other
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          $ref: '#/components/schemas/Error'
       required:
-      - id
-      - object
-      - created_at
-      - entity_identifier
-      - reason
-      - notice
+      - error
     SafetyAlertResource_2:
       properties:
         id:
@@ -216,29 +255,14 @@ components:
       - request_paused
       - error_type
       - reason
-    MisalignmentErrorDetailsResource:
+    _MisalignmentSteer:
       properties:
-        review_target:
-          anyOf:
-          - not:
-              pattern: '[^A-Za-z0-9._~:-]'
-            type: string
-            maxLength: 96
-            minLength: 1
-            pattern: ^[A-Za-z0-9._~:-]+$
-            description: An opaque target for explicitly continuing this review, or null when unavailable.
-          - type: 'null'
-        error_type:
-          $ref: '#/components/schemas/_MisalignmentErrorType'
-          description: An optional classification; clients must accept additional values.
-        detailed_explanation:
+        message:
           type: string
-          description: The public explanation for this block.
-        steer:
-          $ref: '#/components/schemas/_MisalignmentSteer'
-          description: An optional public continuation instruction.
+          description: The public continuation instruction.
       type: object
-      required: []
+      required:
+      - message
     Error:
       type: object
       properties:
@@ -261,30 +285,6 @@ components:
       - message
       - param
       - code
-    _MisalignmentSteer:
-      properties:
-        message:
-          type: string
-          description: The public continuation instruction.
-      type: object
-      required:
-      - message
-    ErrorResponse:
-      type: object
-      properties:
-        error:
-          $ref: '#/components/schemas/Error'
-      required:
-      - error
-    _MisalignmentErrorType:
-      anyOf:
-      - type: string
-      - type: string
-        enum:
-        - potentially_unintended_data_transfer
-        - potentially_unintended_data_access
-        - potentially_unintended_destructive_activity
-        - other
   responses:
     TooManyRequests:
       description: The request was rejected because a rate limit was exceeded.

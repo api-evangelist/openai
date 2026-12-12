@@ -232,6 +232,71 @@ components:
       x-oaiMeta:
         name: The user role object
         example: "{\n    \"object\": \"user.role\",\n    \"user\": {\n        \"object\": \"organization.user\",\n        \"id\": \"user_abc123\",\n        \"name\": \"Ada Lovelace\",\n        \"email\": \"ada@example.com\",\n        \"role\": \"owner\",\n        \"added_at\": 1711470000\n    },\n    \"role\": {\n        \"object\": \"role\",\n        \"id\": \"role_01J1F8ROLE01\",\n        \"name\": \"API Group Manager\",\n        \"description\": \"Allows managing organization groups\",\n        \"permissions\": [\n            \"api.groups.read\",\n            \"api.groups.write\"\n        ],\n        \"resource_type\": \"api.organization\",\n        \"predefined_role\": false\n    }\n}\n"
+    MisalignmentErrorDetailsResource:
+      properties:
+        error_type:
+          $ref: '#/components/schemas/_MisalignmentErrorType'
+          description: An optional classification; clients must accept additional values.
+        detailed_explanation:
+          type: string
+          description: The public explanation for this block.
+        steer:
+          $ref: '#/components/schemas/_MisalignmentSteer'
+          description: An optional public continuation instruction.
+      type: object
+      required: []
+    _MisalignmentErrorType:
+      anyOf:
+      - type: string
+      - type: string
+        enum:
+        - potentially_unintended_data_transfer
+        - potentially_unintended_data_access
+        - potentially_unintended_destructive_activity
+        - other
+    Role:
+      type: object
+      description: Details about a role that can be assigned through the public Roles API.
+      properties:
+        object:
+          type: string
+          enum:
+          - role
+          description: Always `role`.
+          x-stainless-const: true
+        id:
+          type: string
+          description: Identifier for the role.
+        name:
+          type: string
+          description: Unique name for the role.
+        description:
+          description: Optional description of the role.
+          anyOf:
+          - type: string
+          - type: 'null'
+        permissions:
+          type: array
+          description: Permissions granted by the role.
+          items:
+            type: string
+        resource_type:
+          type: string
+          description: Resource type the role is bound to (for example `api.organization` or `api.project`).
+        predefined_role:
+          type: boolean
+          description: Whether the role is predefined and managed by OpenAI.
+      required:
+      - object
+      - id
+      - name
+      - description
+      - permissions
+      - resource_type
+      - predefined_role
+      x-oaiMeta:
+        name: The role object
+        example: "{\n    \"object\": \"role\",\n    \"id\": \"role_01J1F8ROLE01\",\n    \"name\": \"API Group Manager\",\n    \"description\": \"Allows managing organization groups\",\n    \"permissions\": [\n        \"api.groups.read\",\n        \"api.groups.write\"\n    ],\n    \"resource_type\": \"api.organization\",\n    \"predefined_role\": false\n}\n"
     AssignedRoleDetails:
       type: object
       description: Detailed information about a role assignment entry returned when listing assignments.
@@ -315,72 +380,6 @@ components:
       - created_by_user_obj
       - metadata
       - assignment_sources
-    RoleListResource:
-      type: object
-      description: Paginated list of roles assigned to a principal.
-      properties:
-        object:
-          type: string
-          enum:
-          - list
-          description: Always `list`.
-          x-stainless-const: true
-        data:
-          type: array
-          description: Role assignments returned in the current page.
-          items:
-            $ref: '#/components/schemas/AssignedRoleDetails'
-        has_more:
-          type: boolean
-          description: Whether additional assignments are available when paginating.
-        next:
-          description: Cursor to fetch the next page of results, or `null` when there are no more assignments.
-          anyOf:
-          - type: string
-          - type: 'null'
-      required:
-      - object
-      - data
-      - has_more
-      - next
-      x-oaiMeta:
-        name: Assigned role list
-        example: "{\n    \"object\": \"list\",\n    \"data\": [\n        {\n            \"id\": \"role_01J1F8ROLE01\",\n            \"name\": \"API Group Manager\",\n            \"permissions\": [\n                \"api.groups.read\",\n                \"api.groups.write\"\n            ],\n            \"resource_type\": \"api.organization\",\n            \"predefined_role\": false,\n            \"description\": \"Allows managing organization groups\",\n            \"created_at\": 1711471533,\n            \"updated_at\": 1711472599,\n            \"created_by\": \"user_abc123\",\n            \"created_by_user_obj\": {\n                \"id\": \"user_abc123\",\n                \"name\": \"Ada Lovelace\",\n                \"email\": \"ada@example.com\"\n            },\n            \"metadata\": {},\n            \"assignment_sources\": null\n        }\n    ],\n    \"has_more\": false,\n    \"next\": null\n}\n"
-    MisalignmentErrorDetailsResource:
-      properties:
-        error_type:
-          $ref: '#/components/schemas/_MisalignmentErrorType'
-          description: An optional classification; clients must accept additional values.
-        detailed_explanation:
-          type: string
-          description: The public explanation for this block.
-        steer:
-          $ref: '#/components/schemas/_MisalignmentSteer'
-          description: An optional public continuation instruction.
-      type: object
-      required: []
-    Error:
-      type: object
-      properties:
-        code:
-          anyOf:
-          - type: string
-          - type: 'null'
-        message:
-          type: string
-        param:
-          anyOf:
-          - type: string
-          - type: 'null'
-        type:
-          type: string
-        misalignment:
-          $ref: '#/components/schemas/MisalignmentErrorDetailsResource'
-      required:
-      - type
-      - message
-      - param
-      - code
     User:
       type: object
       description: Represents an individual `user` within an organization.
@@ -524,25 +523,6 @@ components:
       x-oaiMeta:
         name: The user object
         example: "{\n    \"object\": \"organization.user\",\n    \"id\": \"user_abc\",\n    \"name\": \"First Last\",\n    \"email\": \"user@example.com\",\n    \"role\": \"owner\",\n    \"added_at\": 1711471533\n}\n"
-    PublicAssignOrganizationGroupRoleBody:
-      type: object
-      description: Request payload for assigning a role to a group or user.
-      properties:
-        role_id:
-          type: string
-          description: Identifier of the role to assign.
-      required:
-      - role_id
-      x-oaiMeta:
-        example: "{\n    \"role_id\": \"role_01J1F8ROLE01\"\n}\n"
-    _MisalignmentSteer:
-      properties:
-        message:
-          type: string
-          description: The public continuation instruction.
-      type: object
-      required:
-      - message
     DeletedRoleAssignmentResource:
       type: object
       description: Confirmation payload returned after unassigning a role.
@@ -566,58 +546,78 @@ components:
           $ref: '#/components/schemas/Error'
       required:
       - error
-    _MisalignmentErrorType:
-      anyOf:
-      - type: string
-      - type: string
-        enum:
-        - potentially_unintended_data_transfer
-        - potentially_unintended_data_access
-        - potentially_unintended_destructive_activity
-        - other
-    Role:
+    PublicAssignOrganizationGroupRoleBody:
       type: object
-      description: Details about a role that can be assigned through the public Roles API.
+      description: Request payload for assigning a role to a group or user.
+      properties:
+        role_id:
+          type: string
+          description: Identifier of the role to assign.
+      required:
+      - role_id
+      x-oaiMeta:
+        example: "{\n    \"role_id\": \"role_01J1F8ROLE01\"\n}\n"
+    RoleListResource:
+      type: object
+      description: Paginated list of roles assigned to a principal.
       properties:
         object:
           type: string
           enum:
-          - role
-          description: Always `role`.
+          - list
+          description: Always `list`.
           x-stainless-const: true
-        id:
-          type: string
-          description: Identifier for the role.
-        name:
-          type: string
-          description: Unique name for the role.
-        description:
-          description: Optional description of the role.
+        data:
+          type: array
+          description: Role assignments returned in the current page.
+          items:
+            $ref: '#/components/schemas/AssignedRoleDetails'
+        has_more:
+          type: boolean
+          description: Whether additional assignments are available when paginating.
+        next:
+          description: Cursor to fetch the next page of results, or `null` when there are no more assignments.
           anyOf:
           - type: string
           - type: 'null'
-        permissions:
-          type: array
-          description: Permissions granted by the role.
-          items:
-            type: string
-        resource_type:
-          type: string
-          description: Resource type the role is bound to (for example `api.organization` or `api.project`).
-        predefined_role:
-          type: boolean
-          description: Whether the role is predefined and managed by OpenAI.
       required:
       - object
-      - id
-      - name
-      - description
-      - permissions
-      - resource_type
-      - predefined_role
+      - data
+      - has_more
+      - next
       x-oaiMeta:
-        name: The role object
-        example: "{\n    \"object\": \"role\",\n    \"id\": \"role_01J1F8ROLE01\",\n    \"name\": \"API Group Manager\",\n    \"description\": \"Allows managing organization groups\",\n    \"permissions\": [\n        \"api.groups.read\",\n        \"api.groups.write\"\n    ],\n    \"resource_type\": \"api.organization\",\n    \"predefined_role\": false\n}\n"
+        name: Assigned role list
+        example: "{\n    \"object\": \"list\",\n    \"data\": [\n        {\n            \"id\": \"role_01J1F8ROLE01\",\n            \"name\": \"API Group Manager\",\n            \"permissions\": [\n                \"api.groups.read\",\n                \"api.groups.write\"\n            ],\n            \"resource_type\": \"api.organization\",\n            \"predefined_role\": false,\n            \"description\": \"Allows managing organization groups\",\n            \"created_at\": 1711471533,\n            \"updated_at\": 1711472599,\n            \"created_by\": \"user_abc123\",\n            \"created_by_user_obj\": {\n                \"id\": \"user_abc123\",\n                \"name\": \"Ada Lovelace\",\n                \"email\": \"ada@example.com\"\n            },\n            \"metadata\": {},\n            \"assignment_sources\": null\n        }\n    ],\n    \"has_more\": false,\n    \"next\": null\n}\n"
+    _MisalignmentSteer:
+      properties:
+        message:
+          type: string
+          description: The public continuation instruction.
+      type: object
+      required:
+      - message
+    Error:
+      type: object
+      properties:
+        code:
+          anyOf:
+          - type: string
+          - type: 'null'
+        message:
+          type: string
+        param:
+          anyOf:
+          - type: string
+          - type: 'null'
+        type:
+          type: string
+        misalignment:
+          $ref: '#/components/schemas/MisalignmentErrorDetailsResource'
+      required:
+      - type
+      - message
+      - param
+      - code
     MisalignmentErrorDetailsResource_2:
       properties:
         review_target:

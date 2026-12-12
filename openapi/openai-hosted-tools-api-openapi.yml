@@ -85,6 +85,15 @@ paths:
     - url: https://api.openai.com/v1
 components:
   schemas:
+    HostedToolPermission:
+      type: object
+      description: Permission state for a single hosted tool on a project.
+      properties:
+        enabled:
+          type: boolean
+          description: Whether the hosted tool is enabled for the project.
+      required:
+      - enabled
     HostedToolPermissionUpdate:
       type: object
       properties:
@@ -93,6 +102,29 @@ components:
           description: Whether to enable the hosted tool for the project.
       required:
       - enabled
+    ProjectHostedToolPermissions:
+      type: object
+      description: Represents hosted tool permissions for a project.
+      properties:
+        file_search:
+          $ref: '#/components/schemas/HostedToolPermission'
+        web_search:
+          $ref: '#/components/schemas/HostedToolPermission'
+        image_generation:
+          $ref: '#/components/schemas/HostedToolPermission'
+        mcp:
+          $ref: '#/components/schemas/HostedToolPermission'
+        code_interpreter:
+          $ref: '#/components/schemas/HostedToolPermission'
+      required:
+      - file_search
+      - web_search
+      - image_generation
+      - mcp
+      - code_interpreter
+      x-oaiMeta:
+        name: The project hosted tool permissions object
+        example: "{\n    \"file_search\": {\n        \"enabled\": true\n    },\n    \"web_search\": {\n        \"enabled\": true\n    },\n    \"image_generation\": {\n        \"enabled\": true\n    },\n    \"mcp\": {\n        \"enabled\": true\n    },\n    \"code_interpreter\": {\n        \"enabled\": true\n    }\n}\n"
     ProjectHostedToolPermissionsUpdateRequest:
       type: object
       properties:
@@ -121,38 +153,6 @@ components:
           - $ref: '#/components/schemas/HostedToolPermissionUpdate'
           - type: 'null'
           description: The code interpreter permission update.
-    ProjectHostedToolPermissions:
-      type: object
-      description: Represents hosted tool permissions for a project.
-      properties:
-        file_search:
-          $ref: '#/components/schemas/HostedToolPermission'
-        web_search:
-          $ref: '#/components/schemas/HostedToolPermission'
-        image_generation:
-          $ref: '#/components/schemas/HostedToolPermission'
-        mcp:
-          $ref: '#/components/schemas/HostedToolPermission'
-        code_interpreter:
-          $ref: '#/components/schemas/HostedToolPermission'
-      required:
-      - file_search
-      - web_search
-      - image_generation
-      - mcp
-      - code_interpreter
-      x-oaiMeta:
-        name: The project hosted tool permissions object
-        example: "{\n    \"file_search\": {\n        \"enabled\": true\n    },\n    \"web_search\": {\n        \"enabled\": true\n    },\n    \"image_generation\": {\n        \"enabled\": true\n    },\n    \"mcp\": {\n        \"enabled\": true\n    },\n    \"code_interpreter\": {\n        \"enabled\": true\n    }\n}\n"
-    HostedToolPermission:
-      type: object
-      description: Permission state for a single hosted tool on a project.
-      properties:
-        enabled:
-          type: boolean
-          description: Whether the hosted tool is enabled for the project.
-      required:
-      - enabled
     MisalignmentErrorDetailsResource:
       properties:
         review_target:
@@ -176,6 +176,15 @@ components:
           description: An optional public continuation instruction.
       type: object
       required: []
+    _MisalignmentErrorType:
+      anyOf:
+      - type: string
+      - type: string
+        enum:
+        - potentially_unintended_data_transfer
+        - potentially_unintended_data_access
+        - potentially_unintended_destructive_activity
+        - other
     PermissionErrorResponse:
       type: object
       properties:
@@ -187,6 +196,21 @@ components:
             description: An explanation of the missing API permissions.
       required:
       - error
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          $ref: '#/components/schemas/Error'
+      required:
+      - error
+    _MisalignmentSteer:
+      properties:
+        message:
+          type: string
+          description: The public continuation instruction.
+      type: object
+      required:
+      - message
     Error:
       type: object
       properties:
@@ -209,30 +233,6 @@ components:
       - message
       - param
       - code
-    _MisalignmentSteer:
-      properties:
-        message:
-          type: string
-          description: The public continuation instruction.
-      type: object
-      required:
-      - message
-    ErrorResponse:
-      type: object
-      properties:
-        error:
-          $ref: '#/components/schemas/Error'
-      required:
-      - error
-    _MisalignmentErrorType:
-      anyOf:
-      - type: string
-      - type: string
-        enum:
-        - potentially_unintended_data_transfer
-        - potentially_unintended_data_access
-        - potentially_unintended_destructive_activity
-        - other
   securitySchemes:
     ApiKeyAuth:
       type: http

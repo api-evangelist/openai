@@ -48,16 +48,55 @@ paths:
     servers:
     - url: https://api.openai.com/v1
 components:
+  responses:
+    TooManyRequests:
+      description: The request was rejected because a rate limit was exceeded.
+      headers:
+        Retry-After:
+          description: The minimum number of seconds to wait before retrying. This header is returned when the server has computed a retry delay and may be omitted for 429 responses that require user action.
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
   schemas:
-    CreateContentProvenanceBody:
+    MisalignmentErrorDetailsResource:
       properties:
-        file:
+        error_type:
+          $ref: '#/components/schemas/_MisalignmentErrorType'
+          description: An optional classification; clients must accept additional values.
+        detailed_explanation:
           type: string
-          format: binary
-          description: The image or audio file to check for supported OpenAI provenance signals.
+          description: The public explanation for this block.
+        steer:
+          $ref: '#/components/schemas/_MisalignmentSteer'
+          description: An optional public continuation instruction.
+      type: object
+      required: []
+    _MisalignmentErrorType:
+      anyOf:
+      - type: string
+      - type: string
+        enum:
+        - potentially_unintended_data_transfer
+        - potentially_unintended_data_access
+        - potentially_unintended_destructive_activity
+        - other
+    ProvenanceDetectionResultApi:
+      type: string
+      enum:
+      - detected
+      - not_detected
+    _MisalignmentSteer:
+      properties:
+        message:
+          type: string
+          description: The public continuation instruction.
       type: object
       required:
-      - file
+      - message
     SynthIDProvenanceResult:
       properties:
         type:
@@ -88,88 +127,6 @@ components:
       - outcome
       - model
       - generated_at
-    MisalignmentErrorDetailsResource:
-      properties:
-        error_type:
-          $ref: '#/components/schemas/_MisalignmentErrorType'
-          description: An optional classification; clients must accept additional values.
-        detailed_explanation:
-          type: string
-          description: The public explanation for this block.
-        steer:
-          $ref: '#/components/schemas/_MisalignmentSteer'
-          description: An optional public continuation instruction.
-      type: object
-      required: []
-    Error:
-      type: object
-      properties:
-        code:
-          anyOf:
-          - type: string
-          - type: 'null'
-        message:
-          type: string
-        param:
-          anyOf:
-          - type: string
-          - type: 'null'
-        type:
-          type: string
-        misalignment:
-          $ref: '#/components/schemas/MisalignmentErrorDetailsResource'
-      required:
-      - type
-      - message
-      - param
-      - code
-    ProvenanceResource:
-      properties:
-        object:
-          $ref: '#/components/schemas/ProvenanceCheckObject'
-          description: The object type. Always `content_provenance_check` for this endpoint.
-        created_at:
-          type: integer
-          format: unixtime
-          description: The Unix timestamp, in seconds, when the provenance check was created.
-        results:
-          items:
-            oneOf:
-            - $ref: '#/components/schemas/C2PAProvenanceResult'
-            - $ref: '#/components/schemas/SynthIDProvenanceResult'
-            discriminator:
-              propertyName: type
-          type: array
-          description: The provenance results that apply to the uploaded file. Image results include C2PA and SynthID; audio results include SynthID.
-      type: object
-      required:
-      - object
-      - created_at
-      - results
-    C2PAValidationStateApi:
-      type: string
-      enum:
-      - trusted
-      - valid
-      - invalid
-      - not_present
-    _MisalignmentSteer:
-      properties:
-        message:
-          type: string
-          description: The public continuation instruction.
-      type: object
-      required:
-      - message
-    ProvenanceDetectionResultApi:
-      type: string
-      enum:
-      - detected
-      - not_detected
-    ProvenanceCheckObject:
-      type: string
-      enum:
-      - content_provenance_check
     ErrorResponse:
       type: object
       properties:
@@ -177,15 +134,19 @@ components:
           $ref: '#/components/schemas/Error'
       required:
       - error
-    _MisalignmentErrorType:
-      anyOf:
-      - type: string
-      - type: string
-        enum:
-        - potentially_unintended_data_transfer
-        - potentially_unintended_data_access
-        - potentially_unintended_destructive_activity
-        - other
+    CreateContentProvenanceBody:
+      properties:
+        file:
+          type: string
+          format: binary
+          description: The image or audio file to check for supported OpenAI provenance signals.
+      type: object
+      required:
+      - file
+    ProvenanceCheckObject:
+      type: string
+      enum:
+      - content_provenance_check
     C2PAProvenanceResult:
       properties:
         type:
@@ -226,6 +187,58 @@ components:
       - issuer
       - model
       - generated_at
+    ProvenanceResource:
+      properties:
+        object:
+          $ref: '#/components/schemas/ProvenanceCheckObject'
+          description: The object type. Always `content_provenance_check` for this endpoint.
+        created_at:
+          type: integer
+          format: unixtime
+          description: The Unix timestamp, in seconds, when the provenance check was created.
+        results:
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/C2PAProvenanceResult'
+            - $ref: '#/components/schemas/SynthIDProvenanceResult'
+            discriminator:
+              propertyName: type
+          type: array
+          description: The provenance results that apply to the uploaded file. Image results include C2PA and SynthID; audio results include SynthID.
+      type: object
+      required:
+      - object
+      - created_at
+      - results
+    C2PAValidationStateApi:
+      type: string
+      enum:
+      - trusted
+      - valid
+      - invalid
+      - not_present
+    Error:
+      type: object
+      properties:
+        code:
+          anyOf:
+          - type: string
+          - type: 'null'
+        message:
+          type: string
+        param:
+          anyOf:
+          - type: string
+          - type: 'null'
+        type:
+          type: string
+        misalignment:
+          $ref: '#/components/schemas/MisalignmentErrorDetailsResource'
+      required:
+      - type
+      - message
+      - param
+      - code
     MisalignmentErrorDetailsResource_2:
       properties:
         review_target:
@@ -249,19 +262,6 @@ components:
           description: An optional public continuation instruction.
       type: object
       required: []
-  responses:
-    TooManyRequests:
-      description: The request was rejected because a rate limit was exceeded.
-      headers:
-        Retry-After:
-          description: The minimum number of seconds to wait before retrying. This header is returned when the server has computed a retry delay and may be omitted for 429 responses that require user action.
-          schema:
-            type: integer
-            minimum: 1
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
   securitySchemes:
     ApiKeyAuth:
       type: http

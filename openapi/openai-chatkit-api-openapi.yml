@@ -417,62 +417,44 @@ paths:
     - url: https://api.openai.com/v1
 components:
   schemas:
-    FileAnnotationSource:
+    DeletedThreadResource:
       properties:
-        type:
+        id:
+          type: string
+          description: Identifier of the deleted thread.
+        object:
           type: string
           enum:
-          - file
-          description: Type discriminator that is always `file`.
-          default: file
+          - chatkit.thread.deleted
+          description: Type discriminator that is always `chatkit.thread.deleted`.
+          default: chatkit.thread.deleted
           x-stainless-const: true
-        filename:
-          type: string
-          description: Filename referenced by the annotation.
+        deleted:
+          type: boolean
+          description: Indicates that the thread has been deleted.
       type: object
       required:
-      - type
-      - filename
-      title: File annotation source
-      description: Attachment source referenced by an annotation.
-    InferenceOptions:
+      - id
+      - object
+      - deleted
+      title: Deleted thread
+      description: Confirmation payload returned after deleting a thread.
+    ChatkitConfigurationParam:
       properties:
-        tool_choice:
-          anyOf:
-          - $ref: '#/components/schemas/ToolChoice'
-            description: Preferred tool to invoke. Defaults to null when ChatKit should auto-select.
-          - type: 'null'
-        model:
-          anyOf:
-          - type: string
-            description: Model name that generated the response. Defaults to null when using the session default.
-          - type: 'null'
+        automatic_thread_titling:
+          $ref: '#/components/schemas/AutomaticThreadTitlingParam'
+          description: Configuration for automatic thread titling. When omitted, automatic thread titling is enabled by default.
+        file_upload:
+          $ref: '#/components/schemas/FileUploadParam'
+          description: Configuration for upload enablement and limits. When omitted, uploads are disabled by default (max_files 10, max_file_size 512 MB).
+        history:
+          $ref: '#/components/schemas/HistoryParam'
+          description: Configuration for chat history retention. When omitted, history is enabled by default with no limit on recent_threads (null).
       type: object
-      required:
-      - tool_choice
-      - model
-      title: Inference options
-      description: Model and tool overrides applied when generating the assistant response.
-    UrlAnnotationSource:
-      properties:
-        type:
-          type: string
-          enum:
-          - url
-          description: Type discriminator that is always `url`.
-          default: url
-          x-stainless-const: true
-        url:
-          type: string
-          format: uri
-          description: URL referenced by the annotation.
-      type: object
-      required:
-      - type
-      - url
-      title: URL annotation source
-      description: URL backing an annotation entry.
-    WidgetMessageItem:
+      required: []
+      title: ChatKit configuration overrides
+      description: Optional per-session configuration settings for ChatKit behavior.
+    UserMessageItem:
       properties:
         id:
           type: string
@@ -494,13 +476,29 @@ components:
         type:
           type: string
           enum:
-          - chatkit.widget
-          description: Type discriminator that is always `chatkit.widget`.
-          default: chatkit.widget
+          - chatkit.user_message
+          default: chatkit.user_message
           x-stainless-const: true
-        widget:
-          type: string
-          description: Serialized widget payload rendered in the UI.
+        content:
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/UserMessageInputText'
+            - $ref: '#/components/schemas/UserMessageQuotedText'
+            description: Content blocks that comprise a user message.
+            discriminator:
+              propertyName: type
+          type: array
+          description: Ordered content elements supplied by the user.
+        attachments:
+          items:
+            $ref: '#/components/schemas/Attachment'
+          type: array
+          description: Attachments associated with the user message. Defaults to an empty list.
+        inference_options:
+          anyOf:
+          - $ref: '#/components/schemas/InferenceOptions'
+            description: Inference overrides applied to the message. Defaults to null when unset.
+          - type: 'null'
       type: object
       required:
       - id
@@ -508,29 +506,256 @@ components:
       - created_at
       - thread_id
       - type
-      - widget
-      title: Widget message
-      description: Thread item that renders a widget payload.
-    LockedStatus:
+      - content
+      - attachments
+      - inference_options
+      title: User Message Item
+      description: User-authored messages within a thread.
+    TaskGroupTask:
       properties:
         type:
-          type: string
-          enum:
-          - locked
-          description: Status discriminator that is always `locked`.
-          default: locked
-          x-stainless-const: true
-        reason:
+          $ref: '#/components/schemas/TaskType'
+          description: Subtype for the grouped task.
+        heading:
           anyOf:
           - type: string
-            description: Reason that the thread was locked. Defaults to null when no reason is recorded.
+            description: Optional heading for the grouped task. Defaults to null when not provided.
+          - type: 'null'
+        summary:
+          anyOf:
+          - type: string
+            description: Optional summary that describes the grouped task. Defaults to null when omitted.
           - type: 'null'
       type: object
       required:
       - type
-      - reason
-      title: Locked thread status
-      description: Indicates that a thread is locked and cannot accept new input.
+      - heading
+      - summary
+      title: Task group task
+      description: Task entry that appears within a TaskGroup.
+    TaskType:
+      type: string
+      enum:
+      - custom
+      - thought
+    ClientToolCallStatus:
+      type: string
+      enum:
+      - in_progress
+      - completed
+    InferenceOptions:
+      properties:
+        tool_choice:
+          anyOf:
+          - $ref: '#/components/schemas/ToolChoice'
+            description: Preferred tool to invoke. Defaults to null when ChatKit should auto-select.
+          - type: 'null'
+        model:
+          anyOf:
+          - type: string
+            description: Model name that generated the response. Defaults to null when using the session default.
+          - type: 'null'
+      type: object
+      required:
+      - tool_choice
+      - model
+      title: Inference options
+      description: Model and tool overrides applied when generating the assistant response.
+    ChatSessionResource:
+      properties:
+        id:
+          type: string
+          description: Identifier for the ChatKit session.
+        object:
+          type: string
+          enum:
+          - chatkit.session
+          description: Type discriminator that is always `chatkit.session`.
+          default: chatkit.session
+          x-stainless-const: true
+        expires_at:
+          type: integer
+          format: unixtime
+          description: Unix timestamp (in seconds) for when the session expires.
+        client_secret:
+          type: string
+          description: Ephemeral client secret that authenticates session requests.
+        workflow:
+          $ref: '#/components/schemas/ChatkitWorkflow'
+          description: Workflow metadata for the session.
+        user:
+          type: string
+          description: User identifier associated with the session.
+        rate_limits:
+          $ref: '#/components/schemas/ChatSessionRateLimits'
+          description: Resolved rate limit values.
+        max_requests_per_1_minute:
+          type: integer
+          description: Convenience copy of the per-minute request limit.
+        status:
+          $ref: '#/components/schemas/ChatSessionStatus'
+          description: Current lifecycle state of the session.
+        chatkit_configuration:
+          $ref: '#/components/schemas/ChatSessionChatkitConfiguration'
+          description: Resolved ChatKit feature configuration for the session.
+      type: object
+      required:
+      - id
+      - object
+      - expires_at
+      - client_secret
+      - workflow
+      - user
+      - rate_limits
+      - max_requests_per_1_minute
+      - status
+      - chatkit_configuration
+      title: The chat session object
+      description: Represents a ChatKit session and its resolved configuration.
+      example:
+        id: cksess_123
+        object: chatkit.session
+        client_secret: ek_token_123
+        expires_at: 1712349876
+        workflow:
+          id: workflow_alpha
+          version: 2024-10-01
+        user: user_789
+        rate_limits:
+          max_requests_per_1_minute: 60
+        max_requests_per_1_minute: 60
+        status: cancelled
+        chatkit_configuration:
+          automatic_thread_titling:
+            enabled: true
+          file_upload:
+            enabled: true
+            max_file_size: 16
+            max_files: 20
+          history:
+            enabled: true
+            recent_threads: 10
+    ThreadListResource:
+      properties:
+        object:
+          type: string
+          enum:
+          - list
+          description: The type of object returned, must be `list`.
+          default: list
+          x-stainless-const: true
+        data:
+          items:
+            $ref: '#/components/schemas/ThreadResource'
+          type: array
+          description: A list of items
+        first_id:
+          anyOf:
+          - type: string
+            description: The ID of the first item in the list.
+          - type: 'null'
+        last_id:
+          anyOf:
+          - type: string
+            description: The ID of the last item in the list.
+          - type: 'null'
+        has_more:
+          type: boolean
+          description: Whether there are more items available.
+      type: object
+      required:
+      - object
+      - data
+      - first_id
+      - last_id
+      - has_more
+      title: Threads
+      description: A paginated list of ChatKit threads.
+    ChatSessionFileUpload:
+      properties:
+        enabled:
+          type: boolean
+          description: Indicates if uploads are enabled for the session.
+        max_file_size:
+          anyOf:
+          - type: integer
+            description: Maximum upload size in megabytes.
+          - type: 'null'
+        max_files:
+          anyOf:
+          - type: integer
+            description: Maximum number of uploads allowed during the session.
+          - type: 'null'
+      type: object
+      required:
+      - enabled
+      - max_file_size
+      - max_files
+      title: File upload settings
+      description: Upload permissions and limits applied to the session.
+    ChatSessionChatkitConfiguration:
+      properties:
+        automatic_thread_titling:
+          $ref: '#/components/schemas/ChatSessionAutomaticThreadTitling'
+          description: Automatic thread titling preferences.
+        file_upload:
+          $ref: '#/components/schemas/ChatSessionFileUpload'
+          description: Upload settings for the session.
+        history:
+          $ref: '#/components/schemas/ChatSessionHistory'
+          description: History retention configuration.
+      type: object
+      required:
+      - automatic_thread_titling
+      - file_upload
+      - history
+      title: ChatKit configuration
+      description: ChatKit configuration for the session.
+    FileAnnotationSource:
+      properties:
+        type:
+          type: string
+          enum:
+          - file
+          description: Type discriminator that is always `file`.
+          default: file
+          x-stainless-const: true
+        filename:
+          type: string
+          description: Filename referenced by the annotation.
+      type: object
+      required:
+      - type
+      - filename
+      title: File annotation source
+      description: Attachment source referenced by an annotation.
+    ExpiresAfterParam:
+      properties:
+        anchor:
+          type: string
+          enum:
+          - created_at
+          description: Base timestamp used to calculate expiration. Currently fixed to `created_at`.
+          default: created_at
+          x-stainless-const: true
+        seconds:
+          type: integer
+          maximum: 600
+          minimum: 1
+          format: int64
+          description: Number of seconds after the anchor when the session expires.
+      type: object
+      required:
+      - anchor
+      - seconds
+      title: Expiration overrides
+      description: Controls when the session expires relative to an anchor timestamp.
+    ChatSessionStatus:
+      type: string
+      enum:
+      - active
+      - expired
+      - cancelled
     FileUploadParam:
       properties:
         enabled:
@@ -549,6 +774,235 @@ components:
       required: []
       title: File upload configuration
       description: Controls whether users can upload files.
+    ToolChoice:
+      properties:
+        id:
+          type: string
+          description: Identifier of the requested tool.
+      type: object
+      required:
+      - id
+      title: Tool choice
+      description: Tool selection that the assistant should honor when executing the item.
+    ChatSessionAutomaticThreadTitling:
+      properties:
+        enabled:
+          type: boolean
+          description: Whether automatic thread titling is enabled.
+      type: object
+      required:
+      - enabled
+      title: Automatic thread titling
+      description: Automatic thread title preferences for the session.
+    TaskGroupItem:
+      properties:
+        id:
+          type: string
+          description: Identifier of the thread item.
+        object:
+          type: string
+          enum:
+          - chatkit.thread_item
+          description: Type discriminator that is always `chatkit.thread_item`.
+          default: chatkit.thread_item
+          x-stainless-const: true
+        created_at:
+          type: integer
+          format: unixtime
+          description: Unix timestamp (in seconds) for when the item was created.
+        thread_id:
+          type: string
+          description: Identifier of the parent thread.
+        type:
+          type: string
+          enum:
+          - chatkit.task_group
+          description: Type discriminator that is always `chatkit.task_group`.
+          default: chatkit.task_group
+          x-stainless-const: true
+        tasks:
+          items:
+            $ref: '#/components/schemas/TaskGroupTask'
+          type: array
+          description: Tasks included in the group.
+      type: object
+      required:
+      - id
+      - object
+      - created_at
+      - thread_id
+      - type
+      - tasks
+      title: Task group
+      description: Collection of workflow tasks grouped together in the thread.
+    ChatkitWorkflow:
+      properties:
+        id:
+          type: string
+          description: Identifier of the workflow backing the session.
+        version:
+          anyOf:
+          - type: string
+            description: Specific workflow version used for the session. Defaults to null when using the latest deployment.
+          - type: 'null'
+        state_variables:
+          anyOf:
+          - additionalProperties:
+              oneOf:
+              - type: string
+              - type: integer
+              - type: boolean
+              - type: number
+            type: object
+            description: State variable key-value pairs applied when invoking the workflow. Defaults to null when no overrides were provided.
+            x-oaiTypeLabel: map
+          - type: 'null'
+        tracing:
+          $ref: '#/components/schemas/ChatkitWorkflowTracing'
+          description: Tracing settings applied to the workflow.
+      type: object
+      required:
+      - id
+      - version
+      - state_variables
+      - tracing
+      title: Workflow
+      description: Workflow metadata and state returned for the session.
+    RateLimitsParam:
+      properties:
+        max_requests_per_1_minute:
+          type: integer
+          minimum: 1
+          description: Maximum number of requests allowed per minute for the session. Defaults to 10.
+      type: object
+      required: []
+      title: Rate limit overrides
+      description: Controls request rate limits for the session.
+    ClosedStatus:
+      properties:
+        type:
+          type: string
+          enum:
+          - closed
+          description: Status discriminator that is always `closed`.
+          default: closed
+          x-stainless-const: true
+        reason:
+          anyOf:
+          - type: string
+            description: Reason that the thread was closed. Defaults to null when no reason is recorded.
+          - type: 'null'
+      type: object
+      required:
+      - type
+      - reason
+      title: Closed thread status
+      description: Indicates that a thread has been closed.
+    TaskItem:
+      properties:
+        id:
+          type: string
+          description: Identifier of the thread item.
+        object:
+          type: string
+          enum:
+          - chatkit.thread_item
+          description: Type discriminator that is always `chatkit.thread_item`.
+          default: chatkit.thread_item
+          x-stainless-const: true
+        created_at:
+          type: integer
+          format: unixtime
+          description: Unix timestamp (in seconds) for when the item was created.
+        thread_id:
+          type: string
+          description: Identifier of the parent thread.
+        type:
+          type: string
+          enum:
+          - chatkit.task
+          description: Type discriminator that is always `chatkit.task`.
+          default: chatkit.task
+          x-stainless-const: true
+        task_type:
+          $ref: '#/components/schemas/TaskType'
+          description: Subtype for the task.
+        heading:
+          anyOf:
+          - type: string
+            description: Optional heading for the task. Defaults to null when not provided.
+          - type: 'null'
+        summary:
+          anyOf:
+          - type: string
+            description: Optional summary that describes the task. Defaults to null when omitted.
+          - type: 'null'
+      type: object
+      required:
+      - id
+      - object
+      - created_at
+      - thread_id
+      - type
+      - task_type
+      - heading
+      - summary
+      title: Task item
+      description: Task emitted by the workflow to show progress and status updates.
+    FileAnnotation:
+      properties:
+        type:
+          type: string
+          enum:
+          - file
+          description: Type discriminator that is always `file` for this annotation.
+          default: file
+          x-stainless-const: true
+        source:
+          $ref: '#/components/schemas/FileAnnotationSource'
+          description: File attachment referenced by the annotation.
+      type: object
+      required:
+      - type
+      - source
+      title: File annotation
+      description: Annotation that references an uploaded file.
+    AutomaticThreadTitlingParam:
+      properties:
+        enabled:
+          type: boolean
+          description: Enable automatic thread title generation. Defaults to true.
+      type: object
+      required: []
+      title: Automatic thread titling configuration
+      description: Controls whether ChatKit automatically generates thread titles.
+    UserMessageQuotedText:
+      properties:
+        type:
+          type: string
+          enum:
+          - quoted_text
+          description: Type discriminator that is always `quoted_text`.
+          default: quoted_text
+          x-stainless-const: true
+        text:
+          type: string
+          description: Quoted text content.
+      type: object
+      required:
+      - type
+      - text
+      title: User message quoted text
+      description: Quoted snippet that the user referenced in their message.
+    WorkflowTracingParam:
+      properties:
+        enabled:
+          type: boolean
+          description: Whether tracing is enabled during the session. Defaults to true.
+      type: object
+      required: []
+      title: Tracing Configuration
+      description: Controls diagnostic tracing during the session.
     ClientToolCallItem:
       properties:
         id:
@@ -606,129 +1060,31 @@ components:
       - output
       title: Client tool call
       description: Record of a client side tool invocation initiated by the assistant.
-    ClientToolCallStatus:
-      type: string
-      enum:
-      - in_progress
-      - completed
-    ChatkitWorkflow:
-      properties:
-        id:
-          type: string
-          description: Identifier of the workflow backing the session.
-        version:
-          anyOf:
-          - type: string
-            description: Specific workflow version used for the session. Defaults to null when using the latest deployment.
-          - type: 'null'
-        state_variables:
-          anyOf:
-          - additionalProperties:
-              oneOf:
-              - type: string
-              - type: integer
-              - type: boolean
-              - type: number
-            type: object
-            description: State variable key-value pairs applied when invoking the workflow. Defaults to null when no overrides were provided.
-            x-oaiTypeLabel: map
-          - type: 'null'
-        tracing:
-          $ref: '#/components/schemas/ChatkitWorkflowTracing'
-          description: Tracing settings applied to the workflow.
-      type: object
-      required:
-      - id
-      - version
-      - state_variables
-      - tracing
-      title: Workflow
-      description: Workflow metadata and state returned for the session.
-    Attachment:
-      properties:
-        type:
-          $ref: '#/components/schemas/AttachmentType'
-          description: Attachment discriminator.
-        id:
-          type: string
-          description: Identifier for the attachment.
-        name:
-          type: string
-          description: Original display name for the attachment.
-        mime_type:
-          type: string
-          description: MIME type of the attachment.
-        preview_url:
-          anyOf:
-          - type: string
-            format: uri
-            description: Preview URL for rendering the attachment inline.
-          - type: 'null'
-      type: object
-      required:
-      - type
-      - id
-      - name
-      - mime_type
-      - preview_url
-      title: Attachment
-      description: Attachment metadata included on thread items.
-    UserMessageQuotedText:
-      properties:
-        type:
-          type: string
-          enum:
-          - quoted_text
-          description: Type discriminator that is always `quoted_text`.
-          default: quoted_text
-          x-stainless-const: true
-        text:
-          type: string
-          description: Quoted text content.
-      type: object
-      required:
-      - type
-      - text
-      title: User message quoted text
-      description: Quoted snippet that the user referenced in their message.
-    AutomaticThreadTitlingParam:
-      properties:
-        enabled:
-          type: boolean
-          description: Enable automatic thread title generation. Defaults to true.
-      type: object
-      required: []
-      title: Automatic thread titling configuration
-      description: Controls whether ChatKit automatically generates thread titles.
-    WorkflowTracingParam:
-      properties:
-        enabled:
-          type: boolean
-          description: Whether tracing is enabled during the session. Defaults to true.
-      type: object
-      required: []
-      title: Tracing Configuration
-      description: Controls diagnostic tracing during the session.
-    ChatkitConfigurationParam:
-      properties:
-        automatic_thread_titling:
-          $ref: '#/components/schemas/AutomaticThreadTitlingParam'
-          description: Configuration for automatic thread titling. When omitted, automatic thread titling is enabled by default.
-        file_upload:
-          $ref: '#/components/schemas/FileUploadParam'
-          description: Configuration for upload enablement and limits. When omitted, uploads are disabled by default (max_files 10, max_file_size 512 MB).
-        history:
-          $ref: '#/components/schemas/HistoryParam'
-          description: Configuration for chat history retention. When omitted, history is enabled by default with no limit on recent_threads (null).
-      type: object
-      required: []
-      title: ChatKit configuration overrides
-      description: Optional per-session configuration settings for ChatKit behavior.
     AttachmentType:
       type: string
       enum:
       - image
       - file
+    LockedStatus:
+      properties:
+        type:
+          type: string
+          enum:
+          - locked
+          description: Status discriminator that is always `locked`.
+          default: locked
+          x-stainless-const: true
+        reason:
+          anyOf:
+          - type: string
+            description: Reason that the thread was locked. Defaults to null when no reason is recorded.
+          - type: 'null'
+      type: object
+      required:
+      - type
+      - reason
+      title: Locked thread status
+      description: Indicates that a thread is locked and cannot accept new input.
     AssistantMessageItem:
       properties:
         id:
@@ -806,348 +1162,6 @@ components:
       - has_more
       title: Thread Items
       description: A paginated list of thread items rendered for the ChatKit API.
-    ThreadItem:
-      oneOf:
-      - $ref: '#/components/schemas/UserMessageItem'
-      - $ref: '#/components/schemas/AssistantMessageItem'
-      - $ref: '#/components/schemas/WidgetMessageItem'
-      - $ref: '#/components/schemas/ClientToolCallItem'
-      - $ref: '#/components/schemas/TaskItem'
-      - $ref: '#/components/schemas/TaskGroupItem'
-      title: The thread item
-      discriminator:
-        propertyName: type
-    OrderEnum:
-      type: string
-      enum:
-      - asc
-      - desc
-    ExpiresAfterParam:
-      properties:
-        anchor:
-          type: string
-          enum:
-          - created_at
-          description: Base timestamp used to calculate expiration. Currently fixed to `created_at`.
-          default: created_at
-          x-stainless-const: true
-        seconds:
-          type: integer
-          maximum: 600
-          minimum: 1
-          format: int64
-          description: Number of seconds after the anchor when the session expires.
-      type: object
-      required:
-      - anchor
-      - seconds
-      title: Expiration overrides
-      description: Controls when the session expires relative to an anchor timestamp.
-    UserMessageItem:
-      properties:
-        id:
-          type: string
-          description: Identifier of the thread item.
-        object:
-          type: string
-          enum:
-          - chatkit.thread_item
-          description: Type discriminator that is always `chatkit.thread_item`.
-          default: chatkit.thread_item
-          x-stainless-const: true
-        created_at:
-          type: integer
-          format: unixtime
-          description: Unix timestamp (in seconds) for when the item was created.
-        thread_id:
-          type: string
-          description: Identifier of the parent thread.
-        type:
-          type: string
-          enum:
-          - chatkit.user_message
-          default: chatkit.user_message
-          x-stainless-const: true
-        content:
-          items:
-            oneOf:
-            - $ref: '#/components/schemas/UserMessageInputText'
-            - $ref: '#/components/schemas/UserMessageQuotedText'
-            description: Content blocks that comprise a user message.
-            discriminator:
-              propertyName: type
-          type: array
-          description: Ordered content elements supplied by the user.
-        attachments:
-          items:
-            $ref: '#/components/schemas/Attachment'
-          type: array
-          description: Attachments associated with the user message. Defaults to an empty list.
-        inference_options:
-          anyOf:
-          - $ref: '#/components/schemas/InferenceOptions'
-            description: Inference overrides applied to the message. Defaults to null when unset.
-          - type: 'null'
-      type: object
-      required:
-      - id
-      - object
-      - created_at
-      - thread_id
-      - type
-      - content
-      - attachments
-      - inference_options
-      title: User Message Item
-      description: User-authored messages within a thread.
-    ChatSessionFileUpload:
-      properties:
-        enabled:
-          type: boolean
-          description: Indicates if uploads are enabled for the session.
-        max_file_size:
-          anyOf:
-          - type: integer
-            description: Maximum upload size in megabytes.
-          - type: 'null'
-        max_files:
-          anyOf:
-          - type: integer
-            description: Maximum number of uploads allowed during the session.
-          - type: 'null'
-      type: object
-      required:
-      - enabled
-      - max_file_size
-      - max_files
-      title: File upload settings
-      description: Upload permissions and limits applied to the session.
-    ChatSessionHistory:
-      properties:
-        enabled:
-          type: boolean
-          description: Indicates if chat history is persisted for the session.
-        recent_threads:
-          anyOf:
-          - type: integer
-            description: Number of prior threads surfaced in history views. Defaults to null when all history is retained.
-          - type: 'null'
-      type: object
-      required:
-      - enabled
-      - recent_threads
-      title: History settings
-      description: History retention preferences returned for the session.
-    FileAnnotation:
-      properties:
-        type:
-          type: string
-          enum:
-          - file
-          description: Type discriminator that is always `file` for this annotation.
-          default: file
-          x-stainless-const: true
-        source:
-          $ref: '#/components/schemas/FileAnnotationSource'
-          description: File attachment referenced by the annotation.
-      type: object
-      required:
-      - type
-      - source
-      title: File annotation
-      description: Annotation that references an uploaded file.
-    ChatSessionRateLimits:
-      properties:
-        max_requests_per_1_minute:
-          type: integer
-          description: Maximum allowed requests per one-minute window.
-      type: object
-      required:
-      - max_requests_per_1_minute
-      title: Rate limits
-      description: Active per-minute request limit for the session.
-    ClosedStatus:
-      properties:
-        type:
-          type: string
-          enum:
-          - closed
-          description: Status discriminator that is always `closed`.
-          default: closed
-          x-stainless-const: true
-        reason:
-          anyOf:
-          - type: string
-            description: Reason that the thread was closed. Defaults to null when no reason is recorded.
-          - type: 'null'
-      type: object
-      required:
-      - type
-      - reason
-      title: Closed thread status
-      description: Indicates that a thread has been closed.
-    ChatkitWorkflowTracing:
-      properties:
-        enabled:
-          type: boolean
-          description: Indicates whether tracing is enabled.
-      type: object
-      required:
-      - enabled
-      title: Tracing Configuration
-      description: Controls diagnostic tracing during the session.
-    RateLimitsParam:
-      properties:
-        max_requests_per_1_minute:
-          type: integer
-          minimum: 1
-          description: Maximum number of requests allowed per minute for the session. Defaults to 10.
-      type: object
-      required: []
-      title: Rate limit overrides
-      description: Controls request rate limits for the session.
-    TaskGroupItem:
-      properties:
-        id:
-          type: string
-          description: Identifier of the thread item.
-        object:
-          type: string
-          enum:
-          - chatkit.thread_item
-          description: Type discriminator that is always `chatkit.thread_item`.
-          default: chatkit.thread_item
-          x-stainless-const: true
-        created_at:
-          type: integer
-          format: unixtime
-          description: Unix timestamp (in seconds) for when the item was created.
-        thread_id:
-          type: string
-          description: Identifier of the parent thread.
-        type:
-          type: string
-          enum:
-          - chatkit.task_group
-          description: Type discriminator that is always `chatkit.task_group`.
-          default: chatkit.task_group
-          x-stainless-const: true
-        tasks:
-          items:
-            $ref: '#/components/schemas/TaskGroupTask'
-          type: array
-          description: Tasks included in the group.
-      type: object
-      required:
-      - id
-      - object
-      - created_at
-      - thread_id
-      - type
-      - tasks
-      title: Task group
-      description: Collection of workflow tasks grouped together in the thread.
-    TaskType:
-      type: string
-      enum:
-      - custom
-      - thought
-    ThreadListResource:
-      properties:
-        object:
-          type: string
-          enum:
-          - list
-          description: The type of object returned, must be `list`.
-          default: list
-          x-stainless-const: true
-        data:
-          items:
-            $ref: '#/components/schemas/ThreadResource'
-          type: array
-          description: A list of items
-        first_id:
-          anyOf:
-          - type: string
-            description: The ID of the first item in the list.
-          - type: 'null'
-        last_id:
-          anyOf:
-          - type: string
-            description: The ID of the last item in the list.
-          - type: 'null'
-        has_more:
-          type: boolean
-          description: Whether there are more items available.
-      type: object
-      required:
-      - object
-      - data
-      - first_id
-      - last_id
-      - has_more
-      title: Threads
-      description: A paginated list of ChatKit threads.
-    ChatSessionChatkitConfiguration:
-      properties:
-        automatic_thread_titling:
-          $ref: '#/components/schemas/ChatSessionAutomaticThreadTitling'
-          description: Automatic thread titling preferences.
-        file_upload:
-          $ref: '#/components/schemas/ChatSessionFileUpload'
-          description: Upload settings for the session.
-        history:
-          $ref: '#/components/schemas/ChatSessionHistory'
-          description: History retention configuration.
-      type: object
-      required:
-      - automatic_thread_titling
-      - file_upload
-      - history
-      title: ChatKit configuration
-      description: ChatKit configuration for the session.
-    ChatSessionAutomaticThreadTitling:
-      properties:
-        enabled:
-          type: boolean
-          description: Whether automatic thread titling is enabled.
-      type: object
-      required:
-      - enabled
-      title: Automatic thread titling
-      description: Automatic thread title preferences for the session.
-    DeletedThreadResource:
-      properties:
-        id:
-          type: string
-          description: Identifier of the deleted thread.
-        object:
-          type: string
-          enum:
-          - chatkit.thread.deleted
-          description: Type discriminator that is always `chatkit.thread.deleted`.
-          default: chatkit.thread.deleted
-          x-stainless-const: true
-        deleted:
-          type: boolean
-          description: Indicates that the thread has been deleted.
-      type: object
-      required:
-      - id
-      - object
-      - deleted
-      title: Deleted thread
-      description: Confirmation payload returned after deleting a thread.
-    ToolChoice:
-      properties:
-        id:
-          type: string
-          description: Identifier of the requested tool.
-      type: object
-      required:
-      - id
-      title: Tool choice
-      description: Tool selection that the assistant should honor when executing the item.
     ThreadResource:
       properties:
         id:
@@ -1198,80 +1212,155 @@ components:
         status:
           type: active
         user: user_456
-    ChatSessionResource:
+    OrderEnum:
+      type: string
+      enum:
+      - asc
+      - desc
+    UserMessageInputText:
       properties:
-        id:
-          type: string
-          description: Identifier for the ChatKit session.
-        object:
+        type:
           type: string
           enum:
-          - chatkit.session
-          description: Type discriminator that is always `chatkit.session`.
-          default: chatkit.session
+          - input_text
+          description: Type discriminator that is always `input_text`.
+          default: input_text
           x-stainless-const: true
-        expires_at:
-          type: integer
-          format: unixtime
-          description: Unix timestamp (in seconds) for when the session expires.
-        client_secret:
+        text:
           type: string
-          description: Ephemeral client secret that authenticates session requests.
-        workflow:
-          $ref: '#/components/schemas/ChatkitWorkflow'
-          description: Workflow metadata for the session.
-        user:
-          type: string
-          description: User identifier associated with the session.
-        rate_limits:
-          $ref: '#/components/schemas/ChatSessionRateLimits'
-          description: Resolved rate limit values.
-        max_requests_per_1_minute:
-          type: integer
-          description: Convenience copy of the per-minute request limit.
-        status:
-          $ref: '#/components/schemas/ChatSessionStatus'
-          description: Current lifecycle state of the session.
-        chatkit_configuration:
-          $ref: '#/components/schemas/ChatSessionChatkitConfiguration'
-          description: Resolved ChatKit feature configuration for the session.
+          description: Plain-text content supplied by the user.
       type: object
       required:
+      - type
+      - text
+      title: User message input
+      description: Text block that a user contributed to the thread.
+    HistoryParam:
+      properties:
+        enabled:
+          type: boolean
+          description: Enables chat users to access previous ChatKit threads. Defaults to true.
+        recent_threads:
+          type: integer
+          minimum: 1
+          description: Number of recent ChatKit threads users have access to. Defaults to unlimited when unset.
+      type: object
+      required: []
+      title: Chat history configuration
+      description: Controls how much historical context is retained for the session.
+    Attachment:
+      properties:
+        type:
+          $ref: '#/components/schemas/AttachmentType'
+          description: Attachment discriminator.
+        id:
+          type: string
+          description: Identifier for the attachment.
+        name:
+          type: string
+          description: Original display name for the attachment.
+        mime_type:
+          type: string
+          description: MIME type of the attachment.
+        preview_url:
+          anyOf:
+          - type: string
+            format: uri
+            description: Preview URL for rendering the attachment inline.
+          - type: 'null'
+      type: object
+      required:
+      - type
       - id
-      - object
-      - expires_at
-      - client_secret
-      - workflow
-      - user
-      - rate_limits
+      - name
+      - mime_type
+      - preview_url
+      title: Attachment
+      description: Attachment metadata included on thread items.
+    ChatSessionRateLimits:
+      properties:
+        max_requests_per_1_minute:
+          type: integer
+          description: Maximum allowed requests per one-minute window.
+      type: object
+      required:
       - max_requests_per_1_minute
-      - status
-      - chatkit_configuration
-      title: The chat session object
-      description: Represents a ChatKit session and its resolved configuration.
-      example:
-        id: cksess_123
-        object: chatkit.session
-        client_secret: ek_token_123
-        expires_at: 1712349876
-        workflow:
-          id: workflow_alpha
-          version: 2024-10-01
-        user: user_789
-        rate_limits:
-          max_requests_per_1_minute: 60
-        max_requests_per_1_minute: 60
-        status: cancelled
-        chatkit_configuration:
-          automatic_thread_titling:
-            enabled: true
-          file_upload:
-            enabled: true
-            max_file_size: 16
-            max_files: 20
-          history:
-            enabled: true
-            recent_threads: 10
+      title: Rate limits
+      description: Active per-minute request limit for the session.
+    UrlAnnotation:
+      properties:
+        type:
+          type: string
+          enum:
+          - url
+          description: Type discriminator that is always `url` for this annotation.
+          default: url
+          x-stainless-const: true
+        source:
+          $ref: '#/components/schemas/UrlAnnotationSource'
+          description: URL referenced by the annotation.
+      type: object
+      required:
+      - type
+      - source
+      title: URL annotation
+      description: Annotation that references a URL.
+    ChatSessionHistory:
+      properties:
+        enabled:
+          type: boolean
+          description: Indicates if chat history is persisted for the session.
+        recent_threads:
+          anyOf:
+          - type: integer
+            description: Number of prior threads surfaced in history views. Defaults to null when all history is retained.
+          - type: 'null'
+      type: object
+      required:
+      - enabled
+      - recent_threads
+      title: History settings
+      description: History retention preferences returned for the session.
+    ChatkitWorkflowTracing:
+      properties:
+        enabled:
+          type: boolean
+          description: Indicates whether tracing is enabled.
+      type: object
+      required:
+      - enabled
+      title: Tracing Configuration
+      description: Controls diagnostic tracing during the session.
+    ThreadItem:
+      oneOf:
+      - $ref: '#/components/schemas/UserMessageItem'
+      - $ref: '#/components/schemas/AssistantMessageItem'
+      - $ref: '#/components/schemas/WidgetMessageItem'
+      - $ref: '#/components/schemas/ClientToolCallItem'
+      - $ref: '#/components/schemas/TaskItem'
+      - $ref: '#/components/schemas/TaskGroupItem'
+      title: The thread item
+      discriminator:
+        propertyName: type
+    UrlAnnotationSource:
+      properties:
+        type:
+          type: string
+          enum:
+          - url
+          description: Type discriminator that is always `url`.
+          default: url
+          x-stainless-const: true
+        url:
+          type: string
+          format: uri
+          description: URL referenced by the annotation.
+      type: object
+      required:
+      - type
+      - url
+      title: URL annotation source
+      description: URL backing an annotation entry.
     WorkflowParam:
       properties:
         id:
@@ -1300,28 +1389,45 @@ components:
       - id
       title: Workflow settings
       description: Workflow reference and overrides applied to the chat session.
-    TaskGroupTask:
+    WidgetMessageItem:
       properties:
+        id:
+          type: string
+          description: Identifier of the thread item.
+        object:
+          type: string
+          enum:
+          - chatkit.thread_item
+          description: Type discriminator that is always `chatkit.thread_item`.
+          default: chatkit.thread_item
+          x-stainless-const: true
+        created_at:
+          type: integer
+          format: unixtime
+          description: Unix timestamp (in seconds) for when the item was created.
+        thread_id:
+          type: string
+          description: Identifier of the parent thread.
         type:
-          $ref: '#/components/schemas/TaskType'
-          description: Subtype for the grouped task.
-        heading:
-          anyOf:
-          - type: string
-            description: Optional heading for the grouped task. Defaults to null when not provided.
-          - type: 'null'
-        summary:
-          anyOf:
-          - type: string
-            description: Optional summary that describes the grouped task. Defaults to null when omitted.
-          - type: 'null'
+          type: string
+          enum:
+          - chatkit.widget
+          description: Type discriminator that is always `chatkit.widget`.
+          default: chatkit.widget
+          x-stainless-const: true
+        widget:
+          type: string
+          description: Serialized widget payload rendered in the UI.
       type: object
       required:
+      - id
+      - object
+      - created_at
+      - thread_id
       - type
-      - heading
-      - summary
-      title: Task group task
-      description: Task entry that appears within a TaskGroup.
+      - widget
+      title: Widget message
+      description: Thread item that renders a widget payload.
     ResponseOutputText:
       properties:
         type:
@@ -1389,112 +1495,6 @@ components:
       - type
       title: Active thread status
       description: Indicates that a thread is active.
-    UserMessageInputText:
-      properties:
-        type:
-          type: string
-          enum:
-          - input_text
-          description: Type discriminator that is always `input_text`.
-          default: input_text
-          x-stainless-const: true
-        text:
-          type: string
-          description: Plain-text content supplied by the user.
-      type: object
-      required:
-      - type
-      - text
-      title: User message input
-      description: Text block that a user contributed to the thread.
-    TaskItem:
-      properties:
-        id:
-          type: string
-          description: Identifier of the thread item.
-        object:
-          type: string
-          enum:
-          - chatkit.thread_item
-          description: Type discriminator that is always `chatkit.thread_item`.
-          default: chatkit.thread_item
-          x-stainless-const: true
-        created_at:
-          type: integer
-          format: unixtime
-          description: Unix timestamp (in seconds) for when the item was created.
-        thread_id:
-          type: string
-          description: Identifier of the parent thread.
-        type:
-          type: string
-          enum:
-          - chatkit.task
-          description: Type discriminator that is always `chatkit.task`.
-          default: chatkit.task
-          x-stainless-const: true
-        task_type:
-          $ref: '#/components/schemas/TaskType'
-          description: Subtype for the task.
-        heading:
-          anyOf:
-          - type: string
-            description: Optional heading for the task. Defaults to null when not provided.
-          - type: 'null'
-        summary:
-          anyOf:
-          - type: string
-            description: Optional summary that describes the task. Defaults to null when omitted.
-          - type: 'null'
-      type: object
-      required:
-      - id
-      - object
-      - created_at
-      - thread_id
-      - type
-      - task_type
-      - heading
-      - summary
-      title: Task item
-      description: Task emitted by the workflow to show progress and status updates.
-    UrlAnnotation:
-      properties:
-        type:
-          type: string
-          enum:
-          - url
-          description: Type discriminator that is always `url` for this annotation.
-          default: url
-          x-stainless-const: true
-        source:
-          $ref: '#/components/schemas/UrlAnnotationSource'
-          description: URL referenced by the annotation.
-      type: object
-      required:
-      - type
-      - source
-      title: URL annotation
-      description: Annotation that references a URL.
-    ChatSessionStatus:
-      type: string
-      enum:
-      - active
-      - expired
-      - cancelled
-    HistoryParam:
-      properties:
-        enabled:
-          type: boolean
-          description: Enables chat users to access previous ChatKit threads. Defaults to true.
-        recent_threads:
-          type: integer
-          minimum: 1
-          description: Number of recent ChatKit threads users have access to. Defaults to unlimited when unset.
-      type: object
-      required: []
-      title: Chat history configuration
-      description: Controls how much historical context is retained for the session.
     _MisalignmentSteer:
       properties:
         message:
@@ -1503,40 +1503,6 @@ components:
       type: object
       required:
       - message
-    ChatkitWorkflow_2:
-      properties:
-        id:
-          type: string
-          description: Identifier of the workflow backing the session.
-        version:
-          anyOf:
-          - type: string
-            description: Specific workflow version used for the session. Defaults to null when using the latest deployment.
-          - type: 'null'
-        state_variables:
-          anyOf:
-          - additionalProperties:
-              anyOf:
-              - type: string
-              - type: integer
-              - type: boolean
-              - type: number
-              - type: 'null'
-            type: object
-            description: State variable key-value pairs applied when invoking the workflow. Defaults to null when no overrides were provided.
-            x-oaiTypeLabel: map
-          - type: 'null'
-        tracing:
-          $ref: '#/components/schemas/ChatkitWorkflowTracing'
-          description: Tracing settings applied to the workflow.
-      type: object
-      required:
-      - id
-      - version
-      - state_variables
-      - tracing
-      title: Workflow
-      description: Workflow metadata and state returned for the session.
     Error:
       type: object
       properties:
@@ -1559,6 +1525,38 @@ components:
       - message
       - param
       - code
+    MisalignmentErrorDetailsResource:
+      properties:
+        review_target:
+          anyOf:
+          - not:
+              pattern: '[^A-Za-z0-9._~:-]'
+            type: string
+            maxLength: 96
+            minLength: 1
+            pattern: ^[A-Za-z0-9._~:-]+$
+            description: An opaque target for explicitly continuing this review, or null when unavailable.
+          - type: 'null'
+        error_type:
+          $ref: '#/components/schemas/_MisalignmentErrorType'
+          description: An optional classification; clients must accept additional values.
+        detailed_explanation:
+          type: string
+          description: The public explanation for this block.
+        steer:
+          $ref: '#/components/schemas/_MisalignmentSteer'
+          description: An optional public continuation instruction.
+      type: object
+      required: []
+    _MisalignmentErrorType:
+      anyOf:
+      - type: string
+      - type: string
+        enum:
+        - potentially_unintended_data_transfer
+        - potentially_unintended_data_access
+        - potentially_unintended_destructive_activity
+        - other
     ChatSessionResource_2:
       properties:
         id:
@@ -1637,38 +1635,6 @@ components:
           history:
             enabled: true
             recent_threads: 10
-    _MisalignmentErrorType:
-      anyOf:
-      - type: string
-      - type: string
-        enum:
-        - potentially_unintended_data_transfer
-        - potentially_unintended_data_access
-        - potentially_unintended_destructive_activity
-        - other
-    MisalignmentErrorDetailsResource:
-      properties:
-        review_target:
-          anyOf:
-          - not:
-              pattern: '[^A-Za-z0-9._~:-]'
-            type: string
-            maxLength: 96
-            minLength: 1
-            pattern: ^[A-Za-z0-9._~:-]+$
-            description: An opaque target for explicitly continuing this review, or null when unavailable.
-          - type: 'null'
-        error_type:
-          $ref: '#/components/schemas/_MisalignmentErrorType'
-          description: An optional classification; clients must accept additional values.
-        detailed_explanation:
-          type: string
-          description: The public explanation for this block.
-        steer:
-          $ref: '#/components/schemas/_MisalignmentSteer'
-          description: An optional public continuation instruction.
-      type: object
-      required: []
     ErrorResponse:
       type: object
       properties:
@@ -1676,6 +1642,40 @@ components:
           $ref: '#/components/schemas/Error'
       required:
       - error
+    ChatkitWorkflow_2:
+      properties:
+        id:
+          type: string
+          description: Identifier of the workflow backing the session.
+        version:
+          anyOf:
+          - type: string
+            description: Specific workflow version used for the session. Defaults to null when using the latest deployment.
+          - type: 'null'
+        state_variables:
+          anyOf:
+          - additionalProperties:
+              anyOf:
+              - type: string
+              - type: integer
+              - type: boolean
+              - type: number
+              - type: 'null'
+            type: object
+            description: State variable key-value pairs applied when invoking the workflow. Defaults to null when no overrides were provided.
+            x-oaiTypeLabel: map
+          - type: 'null'
+        tracing:
+          $ref: '#/components/schemas/ChatkitWorkflowTracing'
+          description: Tracing settings applied to the workflow.
+      type: object
+      required:
+      - id
+      - version
+      - state_variables
+      - tracing
+      title: Workflow
+      description: Workflow metadata and state returned for the session.
   securitySchemes:
     ApiKeyAuth:
       type: http

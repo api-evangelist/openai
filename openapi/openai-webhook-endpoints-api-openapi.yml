@@ -215,27 +215,6 @@ paths:
     - url: https://api.openai.com/v1
 components:
   schemas:
-    ProjectEventTypeEnum:
-      type: string
-      enum:
-      - batch.completed
-      - batch.failed
-      - batch.expired
-      - batch.cancelled
-      - response.completed
-      - response.failed
-      - response.cancelled
-      - response.incomplete
-      - eval.run.succeeded
-      - eval.run.failed
-      - eval.run.canceled
-      - fine_tuning.job.succeeded
-      - fine_tuning.job.failed
-      - fine_tuning.job.cancelled
-      - realtime.call.incoming
-      - video.completed
-      - video.failed
-      - safety.alert.created
     WebhookEndpointTestResultResource:
       properties:
         object:
@@ -268,6 +247,139 @@ components:
       - event_type
       - status_code
       - success
+    PublicTestEndpointBody:
+      properties:
+        event_type:
+          $ref: '#/components/schemas/ProjectEventTypeEnum'
+          description: The event type to send as a sample delivery.
+      type: object
+      required:
+      - event_type
+    PublicCreateEndpointBody:
+      properties:
+        name:
+          type: string
+          maxLength: 256
+          minLength: 1
+          description: A human-readable name for the webhook endpoint.
+        url:
+          type: string
+          maxLength: 2048
+          pattern: ^https://
+          description: The HTTPS URL that receives webhook deliveries.
+        event_types:
+          items:
+            $ref: '#/components/schemas/ProjectEventTypeEnum'
+          type: array
+          minItems: 1
+          description: The event types that trigger deliveries to this endpoint.
+      type: object
+      required:
+      - name
+      - url
+      - event_types
+    DeletedWebhookEndpointResource:
+      properties:
+        id:
+          type: string
+          description: The ID of the deleted webhook endpoint.
+        object:
+          type: string
+          enum:
+          - webhook_endpoint.deleted
+          description: The object type, which is always webhook_endpoint.deleted.
+          default: webhook_endpoint.deleted
+          x-stainless-const: true
+        deleted:
+          type: boolean
+          description: Whether the endpoint was deleted.
+      type: object
+      required:
+      - id
+      - object
+      - deleted
+    WebhookEndpointListResource:
+      properties:
+        object:
+          type: string
+          enum:
+          - list
+          description: The object type, which is always list.
+          default: list
+          x-stainless-const: true
+        data:
+          items:
+            $ref: '#/components/schemas/WebhookEndpointBody'
+          type: array
+          description: The webhook endpoints in this page.
+        first_id:
+          anyOf:
+          - type: string
+            description: The ID of the first endpoint in this page.
+          - type: 'null'
+        last_id:
+          anyOf:
+          - type: string
+            description: The ID of the last endpoint in this page.
+          - type: 'null'
+        has_more:
+          type: boolean
+          description: Whether more webhook endpoints are available.
+      type: object
+      required:
+      - object
+      - data
+      - first_id
+      - last_id
+      - has_more
+    PublicUpdateEndpointBody:
+      properties:
+        name:
+          type: string
+          maxLength: 256
+          minLength: 1
+          description: A new human-readable name for the webhook endpoint.
+        url:
+          type: string
+          maxLength: 2048
+          pattern: ^https://
+          description: A new HTTPS URL that receives webhook deliveries.
+        event_types:
+          items:
+            $ref: '#/components/schemas/ProjectEventTypeEnum'
+          type: array
+          minItems: 1
+          description: The complete set of event types that should trigger deliveries.
+      type: object
+      required: []
+    ProjectEventTypeEnum:
+      type: string
+      enum:
+      - batch.completed
+      - batch.failed
+      - batch.expired
+      - batch.cancelled
+      - response.completed
+      - response.failed
+      - response.cancelled
+      - response.incomplete
+      - eval.run.succeeded
+      - eval.run.failed
+      - eval.run.canceled
+      - fine_tuning.job.succeeded
+      - fine_tuning.job.failed
+      - fine_tuning.job.cancelled
+      - realtime.call.incoming
+      - video.completed
+      - video.failed
+      - safety.alert.created
+    PublicRotateSecretBody:
+      properties:
+        keep_old_secret_active_for_24_hours:
+          type: boolean
+          description: Whether to keep the previous signing secret valid for 24 hours after rotation. Defaults to false, which invalidates the previous secret immediately.
+      type: object
+      required: []
     WebhookEndpointBody:
       properties:
         id:
@@ -313,33 +425,6 @@ components:
       - url
       - event_types
       - signing_secret_hint
-    PublicRotateSecretBody:
-      properties:
-        keep_old_secret_active_for_24_hours:
-          type: boolean
-          description: Whether to keep the previous signing secret valid for 24 hours after rotation. Defaults to false, which invalidates the previous secret immediately.
-      type: object
-      required: []
-    DeletedWebhookEndpointResource:
-      properties:
-        id:
-          type: string
-          description: The ID of the deleted webhook endpoint.
-        object:
-          type: string
-          enum:
-          - webhook_endpoint.deleted
-          description: The object type, which is always webhook_endpoint.deleted.
-          default: webhook_endpoint.deleted
-          x-stainless-const: true
-        deleted:
-          type: boolean
-          description: Whether the endpoint was deleted.
-      type: object
-      required:
-      - id
-      - object
-      - deleted
     WebhookEndpointWithSecretResource:
       properties:
         id:
@@ -389,91 +474,67 @@ components:
       - event_types
       - signing_secret_hint
       - signing_secret
-    PublicCreateEndpointBody:
+    MisalignmentErrorDetailsResource:
       properties:
-        name:
+        review_target:
+          anyOf:
+          - not:
+              pattern: '[^A-Za-z0-9._~:-]'
+            type: string
+            maxLength: 96
+            minLength: 1
+            pattern: ^[A-Za-z0-9._~:-]+$
+            description: An opaque target for explicitly continuing this review, or null when unavailable.
+          - type: 'null'
+        error_type:
+          $ref: '#/components/schemas/_MisalignmentErrorType'
+          description: An optional classification; clients must accept additional values.
+        detailed_explanation:
           type: string
-          maxLength: 256
-          minLength: 1
-          description: A human-readable name for the webhook endpoint.
-        url:
-          type: string
-          maxLength: 2048
-          pattern: ^https://
-          description: The HTTPS URL that receives webhook deliveries.
-        event_types:
-          items:
-            $ref: '#/components/schemas/ProjectEventTypeEnum'
-          type: array
-          minItems: 1
-          description: The event types that trigger deliveries to this endpoint.
-      type: object
-      required:
-      - name
-      - url
-      - event_types
-    PublicTestEndpointBody:
-      properties:
-        event_type:
-          $ref: '#/components/schemas/ProjectEventTypeEnum'
-          description: The event type to send as a sample delivery.
-      type: object
-      required:
-      - event_type
-    PublicUpdateEndpointBody:
-      properties:
-        name:
-          type: string
-          maxLength: 256
-          minLength: 1
-          description: A new human-readable name for the webhook endpoint.
-        url:
-          type: string
-          maxLength: 2048
-          pattern: ^https://
-          description: A new HTTPS URL that receives webhook deliveries.
-        event_types:
-          items:
-            $ref: '#/components/schemas/ProjectEventTypeEnum'
-          type: array
-          minItems: 1
-          description: The complete set of event types that should trigger deliveries.
+          description: The public explanation for this block.
+        steer:
+          $ref: '#/components/schemas/_MisalignmentSteer'
+          description: An optional public continuation instruction.
       type: object
       required: []
-    WebhookEndpointListResource:
-      properties:
-        object:
-          type: string
-          enum:
-          - list
-          description: The object type, which is always list.
-          default: list
-          x-stainless-const: true
-        data:
-          items:
-            $ref: '#/components/schemas/WebhookEndpointBody'
-          type: array
-          description: The webhook endpoints in this page.
-        first_id:
-          anyOf:
-          - type: string
-            description: The ID of the first endpoint in this page.
-          - type: 'null'
-        last_id:
-          anyOf:
-          - type: string
-            description: The ID of the last endpoint in this page.
-          - type: 'null'
-        has_more:
-          type: boolean
-          description: Whether more webhook endpoints are available.
+    _MisalignmentErrorType:
+      anyOf:
+      - type: string
+      - type: string
+        enum:
+        - potentially_unintended_data_transfer
+        - potentially_unintended_data_access
+        - potentially_unintended_destructive_activity
+        - other
+    Error:
       type: object
+      properties:
+        code:
+          anyOf:
+          - type: string
+          - type: 'null'
+        message:
+          type: string
+        param:
+          anyOf:
+          - type: string
+          - type: 'null'
+        type:
+          type: string
+        misalignment:
+          $ref: '#/components/schemas/MisalignmentErrorDetailsResource'
       required:
-      - object
-      - data
-      - first_id
-      - last_id
-      - has_more
+      - type
+      - message
+      - param
+      - code
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          $ref: '#/components/schemas/Error'
+      required:
+      - error
     ProjectEventTypeEnum_2:
       type: string
       enum:
@@ -504,51 +565,6 @@ components:
       - agent.session.idle
       - agent.session.failed
       - safety.alert.created
-    MisalignmentErrorDetailsResource:
-      properties:
-        review_target:
-          anyOf:
-          - not:
-              pattern: '[^A-Za-z0-9._~:-]'
-            type: string
-            maxLength: 96
-            minLength: 1
-            pattern: ^[A-Za-z0-9._~:-]+$
-            description: An opaque target for explicitly continuing this review, or null when unavailable.
-          - type: 'null'
-        error_type:
-          $ref: '#/components/schemas/_MisalignmentErrorType'
-          description: An optional classification; clients must accept additional values.
-        detailed_explanation:
-          type: string
-          description: The public explanation for this block.
-        steer:
-          $ref: '#/components/schemas/_MisalignmentSteer'
-          description: An optional public continuation instruction.
-      type: object
-      required: []
-    Error:
-      type: object
-      properties:
-        code:
-          anyOf:
-          - type: string
-          - type: 'null'
-        message:
-          type: string
-        param:
-          anyOf:
-          - type: string
-          - type: 'null'
-        type:
-          type: string
-        misalignment:
-          $ref: '#/components/schemas/MisalignmentErrorDetailsResource'
-      required:
-      - type
-      - message
-      - param
-      - code
     _MisalignmentSteer:
       properties:
         message:
@@ -557,22 +573,6 @@ components:
       type: object
       required:
       - message
-    ErrorResponse:
-      type: object
-      properties:
-        error:
-          $ref: '#/components/schemas/Error'
-      required:
-      - error
-    _MisalignmentErrorType:
-      anyOf:
-      - type: string
-      - type: string
-        enum:
-        - potentially_unintended_data_transfer
-        - potentially_unintended_data_access
-        - potentially_unintended_destructive_activity
-        - other
   securitySchemes:
     ApiKeyAuth:
       type: http

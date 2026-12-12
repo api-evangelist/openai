@@ -750,34 +750,31 @@ paths:
     - url: https://api.openai.com/v1
 components:
   schemas:
-    CompoundFilter:
-      $recursiveAnchor: true
-      type: object
-      additionalProperties: false
-      title: Compound Filter
-      description: Combine multiple filters using `and` or `or`.
+    ListVectorStoreFilesResponse:
       properties:
-        type:
+        object:
           type: string
-          description: 'Type of operation: `and` or `or`.'
-          enum:
-          - and
-          - or
-        filters:
+          example: list
+        data:
           type: array
-          description: Array of filters to combine. Items can be `ComparisonFilter` or `CompoundFilter`.
           items:
-            oneOf:
-            - $ref: '#/components/schemas/ComparisonFilter'
-            - $recursiveRef: '#'
-            discriminator:
-              propertyName: type
+            $ref: '#/components/schemas/VectorStoreFileObject'
+        first_id:
+          type: string
+          example: file-abc123
+        last_id:
+          type: string
+          example: file-abc456
+        has_more:
+          type: boolean
+          example: false
       required:
-      - type
-      - filters
-      x-oaiMeta:
-        name: CompoundFilter
-    DeleteVectorStoreFileResponse:
+      - object
+      - data
+      - first_id
+      - last_id
+      - has_more
+    DeleteVectorStoreResponse:
       type: object
       properties:
         id:
@@ -787,70 +784,181 @@ components:
         object:
           type: string
           enum:
-          - vector_store.file.deleted
+          - vector_store.deleted
           x-stainless-const: true
       required:
       - id
       - object
       - deleted
-    UpdateVectorStoreRequest:
+    VectorStoreFileObject:
       type: object
-      additionalProperties: false
+      title: Vector store files
+      description: A list of files attached to a vector store.
       properties:
-        name:
-          description: The name of the vector store.
+        id:
+          description: The identifier, which can be referenced in API endpoints.
           type: string
-          nullable: true
-        expires_after:
-          allOf:
-          - $ref: '#/components/schemas/VectorStoreExpirationAfter'
-          - nullable: true
-        metadata:
-          $ref: '#/components/schemas/Metadata'
-    CreateVectorStoreFileRequest:
-      type: object
-      additionalProperties: false
-      properties:
-        file_id:
-          description: A [File](https://developers.openai.com/api/reference/resources/files) ID that the vector store should use. Useful for tools like `file_search` that can access files. For multi-file ingestion, we recommend [`file_batches`](https://developers.openai.com/api/reference/resources/vector_stores/subresources/file_batches/methods/create) to minimize per-vector-store write requests.
+        object:
+          description: The object type, which is always `vector_store.file`.
           type: string
+          enum:
+          - vector_store.file
+          x-stainless-const: true
+        usage_bytes:
+          description: The total vector store usage in bytes. Note that this may be different from the original file size.
+          type: integer
+        created_at:
+          description: The Unix timestamp (in seconds) for when the vector store file was created.
+          type: integer
+          format: unixtime
+        vector_store_id:
+          description: The ID of the [vector store](https://developers.openai.com/api/reference/resources/vector_stores) that the [File](https://developers.openai.com/api/reference/resources/files) is attached to.
+          type: string
+        status:
+          description: The status of the vector store file, which can be either `in_progress`, `completed`, `cancelled`, or `failed`. The status `completed` indicates that the vector store file is ready for use.
+          type: string
+          enum:
+          - in_progress
+          - completed
+          - cancelled
+          - failed
+        last_error:
+          anyOf:
+          - type: object
+            description: The last error associated with this vector store file. Will be `null` if there are no errors.
+            properties:
+              code:
+                type: string
+                description: One of `server_error`, `unsupported_file`, or `invalid_file`.
+                enum:
+                - server_error
+                - unsupported_file
+                - invalid_file
+              message:
+                type: string
+                description: A human-readable description of the error.
+            required:
+            - code
+            - message
+          - type: 'null'
         chunking_strategy:
-          $ref: '#/components/schemas/ChunkingStrategyRequestParam'
+          type: object
+          description: The strategy used to chunk the file.
+          oneOf:
+          - $ref: '#/components/schemas/StaticChunkingStrategyResponseParam'
+          - $ref: '#/components/schemas/OtherChunkingStrategyResponseParam'
         attributes:
           $ref: '#/components/schemas/VectorStoreFileAttributes'
       required:
-      - file_id
-    OtherChunkingStrategyResponseParam:
+      - id
+      - object
+      - usage_bytes
+      - created_at
+      - vector_store_id
+      - status
+      - last_error
+      x-oaiMeta:
+        name: The vector store file object
+        beta: true
+        example: "{\n  \"id\": \"file-abc123\",\n  \"object\": \"vector_store.file\",\n  \"usage_bytes\": 1234,\n  \"created_at\": 1698107661,\n  \"vector_store_id\": \"vs_abc123\",\n  \"status\": \"completed\",\n  \"last_error\": null,\n  \"chunking_strategy\": {\n    \"type\": \"static\",\n    \"static\": {\n      \"max_chunk_size_tokens\": 800,\n      \"chunk_overlap_tokens\": 400\n    }\n  }\n}\n"
+    AutoChunkingStrategyRequestParam:
       type: object
-      title: Other Chunking Strategy
-      description: This is returned when the chunking strategy is unknown. Typically, this is because the file was indexed before the `chunking_strategy` concept was introduced in the API.
+      title: Auto Chunking Strategy
+      description: The default strategy. This strategy currently uses a `max_chunk_size_tokens` of `800` and `chunk_overlap_tokens` of `400`.
       additionalProperties: false
       properties:
         type:
           type: string
-          description: Always `other`.
+          description: Always `auto`.
           enum:
-          - other
+          - auto
           x-stainless-const: true
       required:
       - type
-    StaticChunkingStrategyRequestParam:
+    Metadata:
+      anyOf:
+      - type: object
+        description: 'Set of 16 key-value pairs that can be attached to an object. This can be
+
+          useful for storing additional information about the object in a structured
+
+          format, and querying for objects via API or the dashboard.
+
+
+          Keys are strings with a maximum length of 64 characters. Values are strings
+
+          with a maximum length of 512 characters.
+
+          '
+        additionalProperties:
+          type: string
+        x-oaiTypeLabel: map
+      - type: 'null'
+    VectorStoreFileContentResponse:
       type: object
-      title: Static Chunking Strategy
-      description: Customize your own chunking strategy by setting chunk size and chunk overlap.
-      additionalProperties: false
+      description: Represents the parsed content of a vector store file.
       properties:
+        object:
+          type: string
+          enum:
+          - vector_store.file_content.page
+          description: The object type, which is always `vector_store.file_content.page`
+          x-stainless-const: true
+        data:
+          type: array
+          description: Parsed content of the file.
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+                description: The content type (currently only `"text"`)
+              text:
+                type: string
+                description: The text content
+        has_more:
+          type: boolean
+          description: Indicates if there are more content pages to fetch.
+        next_page:
+          anyOf:
+          - type: string
+            description: The token for the next page, if any.
+          - type: 'null'
+      required:
+      - object
+      - data
+      - has_more
+      - next_page
+    _MisalignmentSteer:
+      properties:
+        message:
+          type: string
+          description: The public continuation instruction.
+      type: object
+      required:
+      - message
+    Error:
+      type: object
+      properties:
+        code:
+          anyOf:
+          - type: string
+          - type: 'null'
+        message:
+          type: string
+        param:
+          anyOf:
+          - type: string
+          - type: 'null'
         type:
           type: string
-          description: Always `static`.
-          enum:
-          - static
-          x-stainless-const: true
-        static:
-          $ref: '#/components/schemas/StaticChunkingStrategy'
+        misalignment:
+          $ref: '#/components/schemas/MisalignmentErrorDetailsResource'
       required:
       - type
-      - static
+      - message
+      - param
+      - code
     VectorStoreObject:
       type: object
       title: Vector store
@@ -935,6 +1043,185 @@ components:
       x-oaiMeta:
         name: The vector store object
         example: "{\n  \"id\": \"vs_123\",\n  \"object\": \"vector_store\",\n  \"created_at\": 1698107661,\n  \"usage_bytes\": 123456,\n  \"last_active_at\": 1698107661,\n  \"name\": \"my_vector_store\",\n  \"status\": \"completed\",\n  \"file_counts\": {\n    \"in_progress\": 0,\n    \"completed\": 100,\n    \"cancelled\": 0,\n    \"failed\": 0,\n    \"total\": 100\n  },\n  \"last_used_at\": 1698107661\n}\n"
+    MisalignmentErrorDetailsResource:
+      properties:
+        error_type:
+          $ref: '#/components/schemas/_MisalignmentErrorType'
+          description: An optional classification; clients must accept additional values.
+        detailed_explanation:
+          type: string
+          description: The public explanation for this block.
+        steer:
+          $ref: '#/components/schemas/_MisalignmentSteer'
+          description: An optional public continuation instruction.
+      type: object
+      required: []
+    _MisalignmentErrorType:
+      anyOf:
+      - type: string
+      - type: string
+        enum:
+        - potentially_unintended_data_transfer
+        - potentially_unintended_data_access
+        - potentially_unintended_destructive_activity
+        - other
+    CompoundFilter:
+      $recursiveAnchor: true
+      type: object
+      additionalProperties: false
+      title: Compound Filter
+      description: Combine multiple filters using `and` or `or`.
+      properties:
+        type:
+          type: string
+          description: 'Type of operation: `and` or `or`.'
+          enum:
+          - and
+          - or
+        filters:
+          type: array
+          description: Array of filters to combine. Items can be `ComparisonFilter` or `CompoundFilter`.
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/ComparisonFilter'
+            - $recursiveRef: '#'
+            discriminator:
+              propertyName: type
+      required:
+      - type
+      - filters
+      x-oaiMeta:
+        name: CompoundFilter
+    CreateVectorStoreFileRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        file_id:
+          description: A [File](https://developers.openai.com/api/reference/resources/files) ID that the vector store should use. Useful for tools like `file_search` that can access files. For multi-file ingestion, we recommend [`file_batches`](https://developers.openai.com/api/reference/resources/vector_stores/subresources/file_batches/methods/create) to minimize per-vector-store write requests.
+          type: string
+        chunking_strategy:
+          $ref: '#/components/schemas/ChunkingStrategyRequestParam'
+        attributes:
+          $ref: '#/components/schemas/VectorStoreFileAttributes'
+      required:
+      - file_id
+    ChunkingStrategyRequestParam:
+      type: object
+      description: The chunking strategy used to chunk the file(s). If not set, will use the `auto` strategy.
+      oneOf:
+      - $ref: '#/components/schemas/AutoChunkingStrategyRequestParam'
+      - $ref: '#/components/schemas/StaticChunkingStrategyRequestParam'
+      discriminator:
+        propertyName: type
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          $ref: '#/components/schemas/Error'
+      required:
+      - error
+    VectorStoreSearchResultItem:
+      type: object
+      additionalProperties: false
+      properties:
+        file_id:
+          type: string
+          description: The ID of the vector store file.
+        filename:
+          type: string
+          description: The name of the vector store file.
+        score:
+          type: number
+          description: The similarity score for the result.
+          minimum: 0
+          maximum: 1
+        attributes:
+          $ref: '#/components/schemas/VectorStoreFileAttributes'
+        content:
+          type: array
+          description: Content chunks from the file.
+          items:
+            $ref: '#/components/schemas/VectorStoreSearchResultContentObject'
+      required:
+      - file_id
+      - filename
+      - score
+      - attributes
+      - content
+      x-oaiMeta:
+        name: Vector store search result item
+    VectorStoreExpirationAfter:
+      type: object
+      title: Vector store expiration policy
+      description: The expiration policy for a vector store.
+      properties:
+        anchor:
+          description: 'Anchor timestamp after which the expiration policy applies. Supported anchors: `last_active_at`.'
+          type: string
+          enum:
+          - last_active_at
+          x-stainless-const: true
+        days:
+          description: The number of days after the anchor time that the vector store will expire.
+          type: integer
+          minimum: 1
+          maximum: 365
+      required:
+      - anchor
+      - days
+    VectorStoreFileAttributes:
+      anyOf:
+      - type: object
+        description: 'Set of 16 key-value pairs that can be attached to an object. This can be
+
+          useful for storing additional information about the object in a structured
+
+          format, and querying for objects via API or the dashboard. Keys are strings
+
+          with a maximum length of 64 characters. Values are strings with a maximum
+
+          length of 512 characters, booleans, or numbers.
+
+          '
+        maxProperties: 16
+        propertyNames:
+          type: string
+          maxLength: 64
+        additionalProperties:
+          oneOf:
+          - type: string
+            maxLength: 512
+          - type: number
+          - type: boolean
+        x-oaiTypeLabel: map
+      - type: 'null'
+    CreateVectorStoreFileBatchRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        file_ids:
+          description: A list of [File](https://developers.openai.com/api/reference/resources/files) IDs that the vector store should use. Useful for tools like `file_search` that can access files. If `attributes` or `chunking_strategy` are provided, they will be applied to all files in the batch. The maximum batch size is 2000 files. This endpoint is recommended for multi-file ingestion and helps reduce per-vector-store write request pressure. Mutually exclusive with `files`.
+          type: array
+          minItems: 1
+          maxItems: 2000
+          items:
+            type: string
+        files:
+          description: A list of objects that each include a `file_id` plus optional `attributes` or `chunking_strategy`. Use this when you need to override metadata for specific files. The global `attributes` or `chunking_strategy` will be ignored and must be specified for each file. The maximum batch size is 2000 files. This endpoint is recommended for multi-file ingestion and helps reduce per-vector-store write request pressure. Mutually exclusive with `file_ids`.
+          type: array
+          minItems: 1
+          maxItems: 2000
+          items:
+            $ref: '#/components/schemas/CreateVectorStoreFileRequest'
+        chunking_strategy:
+          $ref: '#/components/schemas/ChunkingStrategyRequestParam'
+        attributes:
+          $ref: '#/components/schemas/VectorStoreFileAttributes'
+      anyOf:
+      - required:
+        - file_ids
+      - required:
+        - files
     StaticChunkingStrategyResponseParam:
       type: object
       title: Static Chunking Strategy
@@ -951,25 +1238,6 @@ components:
       required:
       - type
       - static
-    Metadata:
-      anyOf:
-      - type: object
-        description: 'Set of 16 key-value pairs that can be attached to an object. This can be
-
-          useful for storing additional information about the object in a structured
-
-          format, and querying for objects via API or the dashboard.
-
-
-          Keys are strings with a maximum length of 64 characters. Values are strings
-
-          with a maximum length of 512 characters.
-
-          '
-        additionalProperties:
-          type: string
-        x-oaiTypeLabel: map
-      - type: 'null'
     VectorStoreSearchRequest:
       type: object
       additionalProperties: false
@@ -1020,221 +1288,43 @@ components:
       - query
       x-oaiMeta:
         name: Vector store search request
-    DeleteVectorStoreResponse:
+    VectorStoreSearchResultsPage:
       type: object
+      additionalProperties: false
       properties:
-        id:
-          type: string
-        deleted:
-          type: boolean
         object:
           type: string
           enum:
-          - vector_store.deleted
+          - vector_store.search_results.page
+          description: The object type, which is always `vector_store.search_results.page`
           x-stainless-const: true
-      required:
-      - id
-      - object
-      - deleted
-    _MisalignmentSteer:
-      properties:
-        message:
-          type: string
-          description: The public continuation instruction.
-      type: object
-      required:
-      - message
-    StaticChunkingStrategy:
-      type: object
-      additionalProperties: false
-      properties:
-        max_chunk_size_tokens:
-          type: integer
-          minimum: 100
-          maximum: 4096
-          description: The maximum number of tokens in each chunk. The default value is `800`. The minimum value is `100` and the maximum value is `4096`.
-        chunk_overlap_tokens:
-          type: integer
-          description: 'The number of tokens that overlap between chunks. The default value is `400`.
-
-
-            Note that the overlap must not exceed half of `max_chunk_size_tokens`.
-
-            '
-      required:
-      - max_chunk_size_tokens
-      - chunk_overlap_tokens
-    UpdateVectorStoreFileAttributesRequest:
-      type: object
-      additionalProperties: false
-      properties:
-        attributes:
-          $ref: '#/components/schemas/VectorStoreFileAttributes'
-      required:
-      - attributes
-      x-oaiMeta:
-        name: Update vector store file attributes request
-    CreateVectorStoreFileBatchRequest:
-      type: object
-      additionalProperties: false
-      properties:
-        file_ids:
-          description: A list of [File](https://developers.openai.com/api/reference/resources/files) IDs that the vector store should use. Useful for tools like `file_search` that can access files. If `attributes` or `chunking_strategy` are provided, they will be applied to all files in the batch. The maximum batch size is 2000 files. This endpoint is recommended for multi-file ingestion and helps reduce per-vector-store write request pressure. Mutually exclusive with `files`.
+        search_query:
           type: array
-          minItems: 1
-          maxItems: 2000
           items:
             type: string
-        files:
-          description: A list of objects that each include a `file_id` plus optional `attributes` or `chunking_strategy`. Use this when you need to override metadata for specific files. The global `attributes` or `chunking_strategy` will be ignored and must be specified for each file. The maximum batch size is 2000 files. This endpoint is recommended for multi-file ingestion and helps reduce per-vector-store write request pressure. Mutually exclusive with `file_ids`.
+            description: The query used for this search.
+            minItems: 1
+        data:
           type: array
-          minItems: 1
-          maxItems: 2000
+          description: The list of search result items.
           items:
-            $ref: '#/components/schemas/CreateVectorStoreFileRequest'
-        chunking_strategy:
-          $ref: '#/components/schemas/ChunkingStrategyRequestParam'
-        attributes:
-          $ref: '#/components/schemas/VectorStoreFileAttributes'
-      anyOf:
-      - required:
-        - file_ids
-      - required:
-        - files
-    VectorStoreSearchResultItem:
-      type: object
-      additionalProperties: false
-      properties:
-        file_id:
-          type: string
-          description: The ID of the vector store file.
-        filename:
-          type: string
-          description: The name of the vector store file.
-        score:
-          type: number
-          description: The similarity score for the result.
-          minimum: 0
-          maximum: 1
-        attributes:
-          $ref: '#/components/schemas/VectorStoreFileAttributes'
-        content:
-          type: array
-          description: Content chunks from the file.
-          items:
-            $ref: '#/components/schemas/VectorStoreSearchResultContentObject'
-      required:
-      - file_id
-      - filename
-      - score
-      - attributes
-      - content
-      x-oaiMeta:
-        name: Vector store search result item
-    VectorStoreFileAttributes:
-      anyOf:
-      - type: object
-        description: 'Set of 16 key-value pairs that can be attached to an object. This can be
-
-          useful for storing additional information about the object in a structured
-
-          format, and querying for objects via API or the dashboard. Keys are strings
-
-          with a maximum length of 64 characters. Values are strings with a maximum
-
-          length of 512 characters, booleans, or numbers.
-
-          '
-        maxProperties: 16
-        propertyNames:
-          type: string
-          maxLength: 64
-        additionalProperties:
-          oneOf:
-          - type: string
-            maxLength: 512
-          - type: number
-          - type: boolean
-        x-oaiTypeLabel: map
-      - type: 'null'
-    VectorStoreFileObject:
-      type: object
-      title: Vector store files
-      description: A list of files attached to a vector store.
-      properties:
-        id:
-          description: The identifier, which can be referenced in API endpoints.
-          type: string
-        object:
-          description: The object type, which is always `vector_store.file`.
-          type: string
-          enum:
-          - vector_store.file
-          x-stainless-const: true
-        usage_bytes:
-          description: The total vector store usage in bytes. Note that this may be different from the original file size.
-          type: integer
-        created_at:
-          description: The Unix timestamp (in seconds) for when the vector store file was created.
-          type: integer
-          format: unixtime
-        vector_store_id:
-          description: The ID of the [vector store](https://developers.openai.com/api/reference/resources/vector_stores) that the [File](https://developers.openai.com/api/reference/resources/files) is attached to.
-          type: string
-        status:
-          description: The status of the vector store file, which can be either `in_progress`, `completed`, `cancelled`, or `failed`. The status `completed` indicates that the vector store file is ready for use.
-          type: string
-          enum:
-          - in_progress
-          - completed
-          - cancelled
-          - failed
-        last_error:
+            $ref: '#/components/schemas/VectorStoreSearchResultItem'
+        has_more:
+          type: boolean
+          description: Indicates if there are more results to fetch.
+        next_page:
           anyOf:
-          - type: object
-            description: The last error associated with this vector store file. Will be `null` if there are no errors.
-            properties:
-              code:
-                type: string
-                description: One of `server_error`, `unsupported_file`, or `invalid_file`.
-                enum:
-                - server_error
-                - unsupported_file
-                - invalid_file
-              message:
-                type: string
-                description: A human-readable description of the error.
-            required:
-            - code
-            - message
+          - type: string
+            description: The token for the next page, if any.
           - type: 'null'
-        chunking_strategy:
-          type: object
-          description: The strategy used to chunk the file.
-          oneOf:
-          - $ref: '#/components/schemas/StaticChunkingStrategyResponseParam'
-          - $ref: '#/components/schemas/OtherChunkingStrategyResponseParam'
-        attributes:
-          $ref: '#/components/schemas/VectorStoreFileAttributes'
       required:
-      - id
       - object
-      - usage_bytes
-      - created_at
-      - vector_store_id
-      - status
-      - last_error
+      - search_query
+      - data
+      - has_more
+      - next_page
       x-oaiMeta:
-        name: The vector store file object
-        beta: true
-        example: "{\n  \"id\": \"file-abc123\",\n  \"object\": \"vector_store.file\",\n  \"usage_bytes\": 1234,\n  \"created_at\": 1698107661,\n  \"vector_store_id\": \"vs_abc123\",\n  \"status\": \"completed\",\n  \"last_error\": null,\n  \"chunking_strategy\": {\n    \"type\": \"static\",\n    \"static\": {\n      \"max_chunk_size_tokens\": 800,\n      \"chunk_overlap_tokens\": 400\n    }\n  }\n}\n"
-    ErrorResponse:
-      type: object
-      properties:
-        error:
-          $ref: '#/components/schemas/Error'
-      required:
-      - error
+        name: Vector store search results page
     VectorStoreFileBatchObject:
       type: object
       title: Vector store file batch
@@ -1299,61 +1389,85 @@ components:
         name: The vector store files batch object
         beta: true
         example: "{\n  \"id\": \"vsfb_123\",\n  \"object\": \"vector_store.files_batch\",\n  \"created_at\": 1698107661,\n  \"vector_store_id\": \"vs_abc123\",\n  \"status\": \"completed\",\n  \"file_counts\": {\n    \"in_progress\": 0,\n    \"completed\": 100,\n    \"failed\": 0,\n    \"cancelled\": 0,\n    \"total\": 100\n  }\n}\n"
-    VectorStoreExpirationAfter:
+    StaticChunkingStrategy:
       type: object
-      title: Vector store expiration policy
-      description: The expiration policy for a vector store.
+      additionalProperties: false
       properties:
-        anchor:
-          description: 'Anchor timestamp after which the expiration policy applies. Supported anchors: `last_active_at`.'
+        max_chunk_size_tokens:
+          type: integer
+          minimum: 100
+          maximum: 4096
+          description: The maximum number of tokens in each chunk. The default value is `800`. The minimum value is `100` and the maximum value is `4096`.
+        chunk_overlap_tokens:
+          type: integer
+          description: 'The number of tokens that overlap between chunks. The default value is `400`.
+
+
+            Note that the overlap must not exceed half of `max_chunk_size_tokens`.
+
+            '
+      required:
+      - max_chunk_size_tokens
+      - chunk_overlap_tokens
+    CreateVectorStoreRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        file_ids:
+          description: A list of [File](https://developers.openai.com/api/reference/resources/files) IDs that the vector store should use. Useful for tools like `file_search` that can access files.
+          type: array
+          maxItems: 500
+          items:
+            type: string
+        name:
+          description: The name of the vector store.
+          type: string
+        description:
+          description: A description for the vector store. Can be used to describe the vector store's purpose.
+          type: string
+        expires_after:
+          $ref: '#/components/schemas/VectorStoreExpirationAfter'
+        chunking_strategy:
+          type: object
+          description: The chunking strategy used to chunk the file(s). If not set, will use the `auto` strategy. Only applicable if `file_ids` is non-empty.
+          oneOf:
+          - $ref: '#/components/schemas/AutoChunkingStrategyRequestParam'
+          - $ref: '#/components/schemas/StaticChunkingStrategyRequestParam'
+        metadata:
+          $ref: '#/components/schemas/Metadata'
+    DeleteVectorStoreFileResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        deleted:
+          type: boolean
+        object:
           type: string
           enum:
-          - last_active_at
+          - vector_store.file.deleted
           x-stainless-const: true
-        days:
-          description: The number of days after the anchor time that the vector store will expire.
-          type: integer
-          minimum: 1
-          maximum: 365
       required:
-      - anchor
-      - days
-    AutoChunkingStrategyRequestParam:
+      - id
+      - object
+      - deleted
+    StaticChunkingStrategyRequestParam:
       type: object
-      title: Auto Chunking Strategy
-      description: The default strategy. This strategy currently uses a `max_chunk_size_tokens` of `800` and `chunk_overlap_tokens` of `400`.
+      title: Static Chunking Strategy
+      description: Customize your own chunking strategy by setting chunk size and chunk overlap.
       additionalProperties: false
       properties:
         type:
           type: string
-          description: Always `auto`.
+          description: Always `static`.
           enum:
-          - auto
+          - static
           x-stainless-const: true
+        static:
+          $ref: '#/components/schemas/StaticChunkingStrategy'
       required:
       - type
-    Error:
-      type: object
-      properties:
-        code:
-          anyOf:
-          - type: string
-          - type: 'null'
-        message:
-          type: string
-        param:
-          anyOf:
-          - type: string
-          - type: 'null'
-        type:
-          type: string
-        misalignment:
-          $ref: '#/components/schemas/MisalignmentErrorDetailsResource'
-      required:
-      - type
-      - message
-      - param
-      - code
+      - static
     ComparisonFilter:
       type: object
       additionalProperties: false
@@ -1413,86 +1527,30 @@ components:
       - value
       x-oaiMeta:
         name: ComparisonFilter
-    VectorStoreSearchResultsPage:
+    OtherChunkingStrategyResponseParam:
       type: object
+      title: Other Chunking Strategy
+      description: This is returned when the chunking strategy is unknown. Typically, this is because the file was indexed before the `chunking_strategy` concept was introduced in the API.
       additionalProperties: false
       properties:
-        object:
+        type:
           type: string
+          description: Always `other`.
           enum:
-          - vector_store.search_results.page
-          description: The object type, which is always `vector_store.search_results.page`
+          - other
           x-stainless-const: true
-        search_query:
-          type: array
-          items:
-            type: string
-            description: The query used for this search.
-            minItems: 1
-        data:
-          type: array
-          description: The list of search result items.
-          items:
-            $ref: '#/components/schemas/VectorStoreSearchResultItem'
-        has_more:
-          type: boolean
-          description: Indicates if there are more results to fetch.
-        next_page:
-          anyOf:
-          - type: string
-            description: The token for the next page, if any.
-          - type: 'null'
       required:
-      - object
-      - search_query
-      - data
-      - has_more
-      - next_page
-      x-oaiMeta:
-        name: Vector store search results page
-    ChunkingStrategyRequestParam:
-      type: object
-      description: The chunking strategy used to chunk the file(s). If not set, will use the `auto` strategy.
-      oneOf:
-      - $ref: '#/components/schemas/AutoChunkingStrategyRequestParam'
-      - $ref: '#/components/schemas/StaticChunkingStrategyRequestParam'
-      discriminator:
-        propertyName: type
-    _MisalignmentErrorType:
-      anyOf:
-      - type: string
-      - type: string
-        enum:
-        - potentially_unintended_data_transfer
-        - potentially_unintended_data_access
-        - potentially_unintended_destructive_activity
-        - other
-    CreateVectorStoreRequest:
+      - type
+    UpdateVectorStoreFileAttributesRequest:
       type: object
       additionalProperties: false
       properties:
-        file_ids:
-          description: A list of [File](https://developers.openai.com/api/reference/resources/files) IDs that the vector store should use. Useful for tools like `file_search` that can access files.
-          type: array
-          maxItems: 500
-          items:
-            type: string
-        name:
-          description: The name of the vector store.
-          type: string
-        description:
-          description: A description for the vector store. Can be used to describe the vector store's purpose.
-          type: string
-        expires_after:
-          $ref: '#/components/schemas/VectorStoreExpirationAfter'
-        chunking_strategy:
-          type: object
-          description: The chunking strategy used to chunk the file(s). If not set, will use the `auto` strategy. Only applicable if `file_ids` is non-empty.
-          oneOf:
-          - $ref: '#/components/schemas/AutoChunkingStrategyRequestParam'
-          - $ref: '#/components/schemas/StaticChunkingStrategyRequestParam'
-        metadata:
-          $ref: '#/components/schemas/Metadata'
+        attributes:
+          $ref: '#/components/schemas/VectorStoreFileAttributes'
+      required:
+      - attributes
+      x-oaiMeta:
+        name: Update vector store file attributes request
     ListVectorStoresResponse:
       properties:
         object:
@@ -1508,78 +1566,6 @@ components:
         last_id:
           type: string
           example: vs_abc456
-        has_more:
-          type: boolean
-          example: false
-      required:
-      - object
-      - data
-      - first_id
-      - last_id
-      - has_more
-    VectorStoreFileContentResponse:
-      type: object
-      description: Represents the parsed content of a vector store file.
-      properties:
-        object:
-          type: string
-          enum:
-          - vector_store.file_content.page
-          description: The object type, which is always `vector_store.file_content.page`
-          x-stainless-const: true
-        data:
-          type: array
-          description: Parsed content of the file.
-          items:
-            type: object
-            properties:
-              type:
-                type: string
-                description: The content type (currently only `"text"`)
-              text:
-                type: string
-                description: The text content
-        has_more:
-          type: boolean
-          description: Indicates if there are more content pages to fetch.
-        next_page:
-          anyOf:
-          - type: string
-            description: The token for the next page, if any.
-          - type: 'null'
-      required:
-      - object
-      - data
-      - has_more
-      - next_page
-    MisalignmentErrorDetailsResource:
-      properties:
-        error_type:
-          $ref: '#/components/schemas/_MisalignmentErrorType'
-          description: An optional classification; clients must accept additional values.
-        detailed_explanation:
-          type: string
-          description: The public explanation for this block.
-        steer:
-          $ref: '#/components/schemas/_MisalignmentSteer'
-          description: An optional public continuation instruction.
-      type: object
-      required: []
-    ListVectorStoreFilesResponse:
-      properties:
-        object:
-          type: string
-          example: list
-        data:
-          type: array
-          items:
-            $ref: '#/components/schemas/VectorStoreFileObject'
-        first_id:
-          type: string
-          example: file-abc123
-        last_id:
-          type: string
-          example: file-abc456
         has_more:
           type: boolean
           example: false
@@ -1606,41 +1592,14 @@ components:
       - text
       x-oaiMeta:
         name: Vector store search result content object
-    CompoundFilter_2:
-      type: object
-      additionalProperties: false
-      title: Compound Filter
-      description: Combine multiple filters using `and` or `or`.
-      properties:
-        type:
-          type: string
-          description: 'Type of operation: `and` or `or`.'
-          enum:
-          - and
-          - or
-        filters:
-          type: array
-          description: Array of filters to combine. Items can be `ComparisonFilter` or `CompoundFilter`.
-          items:
-            oneOf:
-            - $ref: '#/components/schemas/ComparisonFilter'
-            - $ref: '#/components/schemas/CompoundFilter_2'
-            discriminator:
-              propertyName: type
-      required:
-      - type
-      - filters
-      x-oaiMeta:
-        name: CompoundFilter
-    UpdateVectorStoreRequest_2:
+    UpdateVectorStoreRequest:
       type: object
       additionalProperties: false
       properties:
         name:
           description: The name of the vector store.
-          type:
-          - string
-          - 'null'
+          type: string
+          nullable: true
         expires_after:
           allOf:
           - $ref: '#/components/schemas/VectorStoreExpirationAfter'
@@ -1731,6 +1690,55 @@ components:
       x-oaiMeta:
         name: The vector store object
         example: "{\n  \"id\": \"vs_123\",\n  \"object\": \"vector_store\",\n  \"created_at\": 1698107661,\n  \"usage_bytes\": 123456,\n  \"last_active_at\": 1698107661,\n  \"name\": \"my_vector_store\",\n  \"status\": \"completed\",\n  \"file_counts\": {\n    \"in_progress\": 0,\n    \"completed\": 100,\n    \"cancelled\": 0,\n    \"failed\": 0,\n    \"total\": 100\n  },\n  \"metadata\": {}\n}\n"
+    MisalignmentErrorDetailsResource_2:
+      properties:
+        review_target:
+          anyOf:
+          - not:
+              pattern: '[^A-Za-z0-9._~:-]'
+            type: string
+            maxLength: 96
+            minLength: 1
+            pattern: ^[A-Za-z0-9._~:-]+$
+            description: An opaque target for explicitly continuing this review, or null when unavailable.
+          - type: 'null'
+        error_type:
+          $ref: '#/components/schemas/_MisalignmentErrorType'
+          description: An optional classification; clients must accept additional values.
+        detailed_explanation:
+          type: string
+          description: The public explanation for this block.
+        steer:
+          $ref: '#/components/schemas/_MisalignmentSteer'
+          description: An optional public continuation instruction.
+      type: object
+      required: []
+    CompoundFilter_2:
+      type: object
+      additionalProperties: false
+      title: Compound Filter
+      description: Combine multiple filters using `and` or `or`.
+      properties:
+        type:
+          type: string
+          description: 'Type of operation: `and` or `or`.'
+          enum:
+          - and
+          - or
+        filters:
+          type: array
+          description: Array of filters to combine. Items can be `ComparisonFilter` or `CompoundFilter`.
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/ComparisonFilter'
+            - $ref: '#/components/schemas/CompoundFilter_2'
+            discriminator:
+              propertyName: type
+      required:
+      - type
+      - filters
+      x-oaiMeta:
+        name: CompoundFilter
     VectorStoreFileBatchObject_2:
       type: object
       title: Vector store file batch
@@ -1795,29 +1803,21 @@ components:
         name: The vector store files batch object
         beta: true
         example: "{\n  \"id\": \"vsfb_123\",\n  \"object\": \"vector_store.file_batch\",\n  \"created_at\": 1698107661,\n  \"vector_store_id\": \"vs_abc123\",\n  \"status\": \"completed\",\n  \"file_counts\": {\n    \"in_progress\": 0,\n    \"completed\": 100,\n    \"failed\": 0,\n    \"cancelled\": 0,\n    \"total\": 100\n  }\n}\n"
-    MisalignmentErrorDetailsResource_2:
-      properties:
-        review_target:
-          anyOf:
-          - not:
-              pattern: '[^A-Za-z0-9._~:-]'
-            type: string
-            maxLength: 96
-            minLength: 1
-            pattern: ^[A-Za-z0-9._~:-]+$
-            description: An opaque target for explicitly continuing this review, or null when unavailable.
-          - type: 'null'
-        error_type:
-          $ref: '#/components/schemas/_MisalignmentErrorType'
-          description: An optional classification; clients must accept additional values.
-        detailed_explanation:
-          type: string
-          description: The public explanation for this block.
-        steer:
-          $ref: '#/components/schemas/_MisalignmentSteer'
-          description: An optional public continuation instruction.
+    UpdateVectorStoreRequest_2:
       type: object
-      required: []
+      additionalProperties: false
+      properties:
+        name:
+          description: The name of the vector store.
+          type:
+          - string
+          - 'null'
+        expires_after:
+          allOf:
+          - $ref: '#/components/schemas/VectorStoreExpirationAfter'
+          - nullable: true
+        metadata:
+          $ref: '#/components/schemas/Metadata'
   responses:
     TooManyRequests:
       description: The request was rejected because a rate limit was exceeded.

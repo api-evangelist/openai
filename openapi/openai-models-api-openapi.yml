@@ -129,19 +129,21 @@ paths:
     - url: https://api.openai.com/v1
 components:
   schemas:
-    DeleteModelResponse:
+    ListModelsResponse:
       type: object
       properties:
-        id:
-          type: string
-        deleted:
-          type: boolean
         object:
           type: string
+          enum:
+          - list
+          x-stainless-const: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Model'
       required:
-      - id
       - object
-      - deleted
+      - data
     Model:
       title: Model
       description: Describes an OpenAI model offering that can be used with the API.
@@ -176,21 +178,19 @@ components:
       x-oaiMeta:
         name: The model object
         example: "{\n  \"id\": \"gpt-6-astra\",\n  \"object\": \"model\",\n  \"created\": 1686935002,\n  \"owned_by\": \"openai\",\n  \"shutdown_date\": \"2026-10-23\"\n}\n"
-    ListModelsResponse:
+    DeleteModelResponse:
       type: object
       properties:
+        id:
+          type: string
+        deleted:
+          type: boolean
         object:
           type: string
-          enum:
-          - list
-          x-stainless-const: true
-        data:
-          type: array
-          items:
-            $ref: '#/components/schemas/Model'
       required:
+      - id
       - object
-      - data
+      - deleted
     MisalignmentErrorDetailsResource:
       properties:
         review_target:
@@ -214,28 +214,15 @@ components:
           description: An optional public continuation instruction.
       type: object
       required: []
-    Error:
-      type: object
-      properties:
-        code:
-          anyOf:
-          - type: string
-          - type: 'null'
-        message:
-          type: string
-        param:
-          anyOf:
-          - type: string
-          - type: 'null'
-        type:
-          type: string
-        misalignment:
-          $ref: '#/components/schemas/MisalignmentErrorDetailsResource'
-      required:
-      - type
-      - message
-      - param
-      - code
+    _MisalignmentErrorType:
+      anyOf:
+      - type: string
+      - type: string
+        enum:
+        - potentially_unintended_data_transfer
+        - potentially_unintended_data_access
+        - potentially_unintended_destructive_activity
+        - other
     PermissionErrorResponse:
       type: object
       properties:
@@ -262,15 +249,28 @@ components:
           $ref: '#/components/schemas/Error'
       required:
       - error
-    _MisalignmentErrorType:
-      anyOf:
-      - type: string
-      - type: string
-        enum:
-        - potentially_unintended_data_transfer
-        - potentially_unintended_data_access
-        - potentially_unintended_destructive_activity
-        - other
+    Error:
+      type: object
+      properties:
+        code:
+          anyOf:
+          - type: string
+          - type: 'null'
+        message:
+          type: string
+        param:
+          anyOf:
+          - type: string
+          - type: 'null'
+        type:
+          type: string
+        misalignment:
+          $ref: '#/components/schemas/MisalignmentErrorDetailsResource'
+      required:
+      - type
+      - message
+      - param
+      - code
   securitySchemes:
     ApiKeyAuth:
       type: http
